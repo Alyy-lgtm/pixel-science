@@ -470,6 +470,126 @@ def head():
 HEAD, BRAINM, STEMM = head()
 BORD = np.hypot(X - 250, Y - 440) / 300 + .07 * n2 + .05 * n1      # how far infection must spread
 
+
+
+# ------------------------------------------------------------------ infection follows the brain's own wiring
+def wiring():
+    r = rng(21)
+    ys, xs = np.nonzero(binary_erosion(BRAINM, iterations=7))
+    k = r.permutation(len(ys))[:330]; p = np.c_[xs[k], ys[k]].astype(float)
+    b = BORD[ys[k], xs[k]]; o = np.argsort(b); p = p[o]
+    im = Image.new('L', (W, H)); dr = ImageDraw.Draw(im)
+    for i in range(1, len(p)):
+        q = p[:i]; j = np.argmin(np.hypot(*(q - p[i]).T)); m = (p[i] + q[j]) / 2 + r.uniform(-5, 5, 2)
+        dr.line([tuple(v) for v in spline([p[i], m, q[j]], False, 6)], fill=255, width=2)
+    soma = np.zeros((H, W), bool)
+    for x, y in p[::3]:
+        soma |= np.hypot(X - x, Y - y) < 4.2
+    return np.asarray(im) > 0, soma & BRAINM
+
+
+WIRE, SOMA = wiring()
+CORE = edt(STEMM) > 12
+
+
+def mini(dead=False):
+    """virus seen from far away: 26x16"""
+    s = blank(16, 26); yy, xx = np.mgrid[0:16, 0:26].astype(float)
+    o, sp, c = ('20262e', '8a98a0', '4a5560 76848c a4b0b4') if dead else ('0c2a10', 'ffb040', '2a8a28 4fc43c b8f070')
+    m = (xx >= 4) & (xx <= 18) & (np.abs(yy - 8) < 5) | (np.hypot(xx - 18, yy - 8) < 5)
+    for x in range(5, 21, 3):
+        s[1, x] = s[15, x] = s[2, x] = s[14, x] = [*hexc(sp), 255]
+    for y, x in ((4, 24), (8, 25), (12, 24)):
+        s[y, x] = s[y, x - 1] = [*hexc(sp), 255]
+    s[binary_dilation(m)] = [*hexc(o), 255]
+    s[m, :3] = tone(np.clip(.75 - (yy - 4) / 10, 0, .99), pal(c), .2)[m]
+    s[m & (xx % 4 == 1)] = [*(hexc(c.split()[0])), 255]
+    return s
+
+
+MINI, MDEAD = mini(), mini(True)
+
+
+def drop():
+    s = blank(9, 9); d = np.hypot(X[:9, :9] - 4, Y[:9, :9] - 4)
+    s[d < 4.3] = [*hexc('0e6a70'), 255]; s[d < 3.3] = [*hexc('4ad8c8'), 255]; s[2:4, 2:4] = [*hexc('f0fffa'), 255]
+    return s
+
+
+DROP = drop()
+
+
+# ------------------------------------------------------------------ things people hold
+GLOVE = '10305a 2a62a0 4a90cc 82c0ea c8ecff'
+
+
+def fist(s, x, y, p, k=1.):
+    """fingers wrapped over a horizontal tool whose axis is y"""
+    h, w = s.shape[:2]
+    put(s, poly([(x - 150 * k, y + 34 * k), (x - 150 * k, y + 116 * k), (x - 40 * k, y + 84 * k), (x + 44 * k, y + 62 * k), (x + 60 * k, y + 20 * k), (x + 10 * k, y + 2 * k), (x - 50 * k, y + 10 * k)], h, w), p, 30 * k)
+    for i in range(4):
+        fx = x + (44 - 25 * i) * k
+        put(s, stroke([(fx - 4 * k, y + 44 * k), (fx + 4 * k, y + 10 * k), (fx - 2 * k, y - 15 * k)], 12.5 * k, h, w), p, 12 * k)
+    put(s, stroke([(x - 52 * k, y + 20 * k), (x - 20 * k, y - 24 * k), (x + 22 * k, y - 29 * k)], 12 * k, h, w), p, 12 * k)
+
+
+def syringe():
+    """needle tip at 395,70"""
+    h, w = 210, 400; s = blank(h, w); yy, xx = np.mgrid[0:h, 0:w].astype(float)
+    def box(x0, x1, r, p): put(s, (xx >= x0) & (xx < x1) & (np.abs(yy - 70) < r), p, r, 0, .3, 1)
+    box(300, 396, 2.2, '1c2a3a 8aa4b8 e8f4fa ffffff'); s[:, 396:] = 0
+    box(286, 304, 7, '0e6a70 2ab8b0 8af0e0'); box(60, 130, 7, '6a7a8a b4c4d0 eef6fa'); box(52, 62, 22, '6a7a8a b4c4d0 eef6fa')
+    box(124, 288, 19, '5a7890 a8c8d8 d8eef6 ffffff'); box(168, 284, 13, '0e6a70 2ab8b0 6ae8d8 c8fff4'); box(158, 168, 15, '10141c 30343e 5a606c'); box(118, 128, 30, '6a7a8a b4c4d0 eef6fa')
+    for i, x in enumerate(range(178, 282, 9)):
+        s[52:52 + (14 if i % 3 == 0 else 8), x:x + 2] = [*hexc('1c3a50'), 255]
+    fist(s, 196, 70, GLOVE, .95)
+    return s
+
+
+SYR = syringe()
+
+
+def hose():
+    """nozzle mouth at 196,70"""
+    s = blank(210, 230); h, w = 210, 230
+    put(s, stroke([(-20, 40), (50, 58), (120, 68)], 15, h, w), '0e3a1e 1f6a34 3f9a4a 8ad070', 15, 0, .4)
+    put(s, poly([(116, 52), (160, 54), (172, 60), (198, 60), (198, 82), (172, 82), (160, 88), (116, 86)], h, w, False), '5a3a10 a87420 e0b040 ffe890', 13, 0, .3)
+    fist(s, 78, 62, SKIN, .85)
+    return s
+
+
+HOSE = hose()
+
+
+# ------------------------------------------------------------------ the clinic: a shot in the upper arm
+def clinic():
+    a = np.zeros((H, W, 3))
+    a[:] = tone(np.clip(.35 + (540 - X) / 1100 + .2 * np.exp(-((X - 120) / 170) ** 2 - ((Y - 260) / 260) ** 2) + .02 * n1, 0, .99), pal('2a6a78 4a949c 7abcb8 b4dcd0 e4f4e6'), 1)
+    k = (X > 22) & (X < 212) & (Y > 90) & (Y < 400); a[k] = tone(np.clip((Y - 90) / 320 + .03 * n1, 0, .99), pal('5aa8d0 9ad0e0 ecdca8 f9c577'), .8)[k]
+    for m in ((np.abs(X - 117) > 91) & (np.abs(X - 117) < 102) & (Y > 80) & (Y < 410), (np.abs(X - 117) < 4) & (Y > 90) & (Y < 400), (np.abs(Y - 245) > 153) & (np.abs(Y - 245) < 166) & (np.abs(X - 117) < 102)):
+        a[m] = hexc('f4f8f0'); a[m & (np.roll(m, -3, 1) == 0)] = hexc('8ab4b0')
+    k = Y > 640; a[k] = tone(np.clip(.5 - (Y - 640) / 700 + .02 * n2, 0, .99), pal('2a5a6a 3f7c88 5c9ca0'), .8)[k]; a[634:642] = hexc('d8ece0')
+    for x, c in ((60, 'e07a4a'), (104, '4a90cc'), (146, 'e8c050')):                   # bottles on the shelf
+        m = (np.abs(X - x) < 15) & (Y > 572) & (Y < 634) | (np.abs(X - x) < 8) & (Y > 556) & (Y < 574); a[m] = hexc(c); a[m & (X < x - 7)] = np.minimum(hexc(c) * 1.3, 255); a[m & (Y > 592) & (Y < 614)] = hexc('f8f8f0')
+    s = blank()
+    SH = '5a1a10 a83a1c e0662c f8984a ffd08a'
+    fold = .09 * np.sin(X / 17 + Y / 30) + .05 * np.sin(Y / 11)
+    nk = poly([(470, -40), (462, 60), (420, 96), (600, 110), (600, -40)]); put(s, nk, SKIN, 60, .02 * n2, .55, 2, blur=5)
+    to = poly([(330, 110), (430, 78), (480, 104), (620, 110), (620, 1020), (404, 1020), (410, 700), (398, 420)])      # chest behind the arm
+    put(s, to, SH, 90, fold - .14 * np.exp(-((X - 424) / 26) ** 2), .5, 2, blur=5)
+    arm = poly([(288, 180), (276, 260), (284, 390), (298, 500), (306, 600), (300, 690), (306, 780), (330, 900), (344, 1020), (430, 1020), (436, 880), (434, 760), (420, 660), (424, 540), (428, 400), (430, 240)])
+    tri = .08 * np.exp(-((X - 325) / 30) ** 2 - ((Y - 330) / 100) ** 2) - .1 * np.exp(-((X - 350 + (Y - 500) * .15) / 9) ** 2) * ss(430, 500, Y) * (1 - ss(600, 680, Y)) - .12 * np.exp(-((Y - 694 - 6 * np.sin(X / 20)) / 4) ** 2) * (X < 380)
+    put(s, arm, SKIN, 62, tri + .02 * n2 + .01 * n3, .55, 2, blur=6)
+    sl = poly([(470, 70), (400, 84), (326, 112), (276, 170), (262, 290), (340, 318), (444, 306), (450, 200)])
+    put(s, sl, SH, 60, fold, .5, 2, blur=4)
+    k = sl & (np.abs(Y - 288 - 14 * np.sin((X - 262) / 62)) < 1.4); s[k, :3] = hexc('ffe0a8')
+    k = s[..., 3] > 0; a[k] = s[k][:, :3]
+    return a
+
+
+CLINIC = clinic()
+JAB = (288, 400)                                                    # where the needle enters the arm
+
 if __name__ == '__main__':
     d = STREET.copy(); paste(d, LEG, 0, 0)
     dog_ = np.zeros((H, W, 3)) + 90

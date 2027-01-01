@@ -21,5 +21,7 @@ LABEL SOURCES
 SALIVA, FATAL AFTER SYMPTOMS, WASH 15 MINUTES, VACCINE   https://www.who.int/news-room/fact-sheets/detail/rabies
 NO SYMPTOMS FOR 1 TO 3 MONTHS                            https://www.cdc.gov/rabies/hcp/clinical-signs/index.html
 VACCINE DOSES, IMMUNOGLOBULIN                            https://www.cdc.gov/rabies/hcp/clinical-care/post-exposure-prophylaxis.html
+DOGS, UP TO 99 PERCENT OF HUMAN CASES                    https://www.who.int/news-room/fact-sheets/detail/rabies
+PLASMA CELLS MAKE ANTIBODIES                             https://openstax.org/books/anatomy-and-physiology-2e/pages/21-4-the-adaptive-immune-response-b-lymphocytes-and-antibodies
 NERVES TO SPINAL CORD TO BRAIN                           https://www.msdmanuals.com/home/brain-spinal-cord-and-nerve-disorders/brain-infections/rabies
 5 TO 10 CM A DAY                                         https://pmc.ncbi.nlm.nih.gov/articles/PMC6415642

@@ -18,7 +18,10 @@ def dots(a, x, y, r, c):
 
 
 # ------------------------------------------------------------------ 1. the street
-def put_dog(a, x, y, op, k=1.12, tilt=0., ear=0.):
+TSUNK = TEETH.copy(); TSUNK[252:, 352:] = 0                            # buried part of the canine
+
+
+def put_dog(a, x, y, op, k=1.12, tilt=0., ear=0., sunk=False):
     """x,y = tip of the muzzle"""
     piv = (366, 250)
     hx, hy = 214 - piv[0], 268 - piv[1]                            # jaw hinge, relative to the pivot
@@ -26,7 +29,12 @@ def put_dog(a, x, y, op, k=1.12, tilt=0., ear=0.):
     jx, jy = x + (hx * c - hy * q) * k, y + (hx * q + hy * c) * k
     paste(a, GUM, x, y, tilt, piv, k)
     paste(a, JAW, jx, jy, tilt + op, (214, 268), k)
-    paste(a, TEETH, x, y, tilt, piv, k)
+    paste(a, TSUNK if sunk else TEETH, x, y, tilt, piv, k)
+    if sunk:                                                       # skin puckers round the tooth
+        m = np.hypot((X - x) / 1.5, Y - y - 2) < 11; a[m & (_b < .8)] = hexc('8a1c26')
+        m = np.hypot((X - x) / 1.5, Y - y - 2) < 7; a[m] = hexc('3a0610')
+        paste(a, TSUNK, x, y, tilt, piv, k)
+        for i in range(7): dots(a, x - 3 + 2 * np.sin(i), y + 9 + i * 3, 1, 'c02430')
     paste(a, DOG, x, y, tilt, piv, k)
     ex, ey = 160 - piv[0], 128 - piv[1]
     paste(a, EAR, x + (ex * c - ey * q) * k, y + (ex * q + ey * c) * k, tilt + ear, (160, 128), k)
@@ -54,7 +62,7 @@ def street_scene(t):
             dots(a, px + row(py), py, 5, 'ffffff'); dots(a, px + row(py), py, 3, 'ffe070')
     bx = BITE[0] + row(BITE[1])
     if late and t < 39.2 or hit > .5 and not late:                   # the wound
-        for dx, dy, r in ((0, 0, 8), (17, 34, 6)):
+        for dx, dy, r in ((0, 0, 8), (4, 38, 6)):
             x, y = bx + dx, BITE[1] + dy
             if late and t > 30:
                 m = np.hypot((X - x) / 1.5, Y - y) < r * .6 * (1 - ss(38.2, 39.2, t)); a[m] = hexc('f7c9b0'); a[m & (Y > y + 1)] = hexc('c98468')
@@ -64,19 +72,19 @@ def street_scene(t):
             a[m < r + 2] = hexc('8a1c26'); a[m < r - 1] = hexc('2c040c')
             n = 0 if wash > .3 else int(26 + 34 * ss(.6, 2, t if not late else 2))
             for j in range(n):                                     # one thin trickle, not a flood
-                xx = x + 3 * np.sin(j / 7 + dx); a[int(y + r + j):int(y + r + j) + 1, int(xx) - 2:int(xx) + 3] = hexc('a81c28'); a[int(y + r + j), int(xx) - 1] = hexc('f0685c')
+                xx = x + 3 * np.sin(j / 7 + dx) + .3 * j; a[int(y + r + j):int(y + r + j) + 1, int(xx) - 2:int(xx) + 3] = hexc('a81c28'); a[int(y + r + j), int(xx) - 1] = hexc('f0685c')
             if wash < .6:                                          # saliva left behind
                 for j in range(7):
                     g = R[j + int(dx)]; dots(a, x - 14 + 30 * g[0], y - 12 + 26 * g[1], 1 + (j % 2), 'b8f070'); dots(a, x - 15 + 30 * g[0], y - 13 + 26 * g[1], 0, 'f8ffe0')
     # dog
     if u < 1.25 and not (late and t < 38.3):
         if late and t < 39.55:                                     # creeps in, growling
-            g = ss(38.3, 39.3, t); x, y, op, tl = -150 + 250 * g, 420 + 3 * np.sin(t * 50) * g, .12 + .1 * g + .02 * np.sin(t * 60), .05
+            g = ss(38.3, 39.3, t); x, y, op, tl = -150 + 236 * g, 404 + 3 * np.sin(t * 50) * g, .12 + .1 * g + .02 * np.sin(t * 60), .05
         elif u < .1:
-            g = ss(-.45, .1, u); x, y, op, tl = 100 + 214 * g ** 1.5, 420 - 34 * np.sin(g * 3.14), .2 + .5 * ss(-.45, -.12, u) - .82 * ss(.0, .1, u), .05 - .27 * ss(-.45, -.1, u) + .22 * ss(.0, .1, u)
+            g = ss(-.45, .1, u); x, y, op, tl = 86 + 204 * g ** 1.5, 404 - 34 * np.sin(g * 3.14), .2 + .5 * ss(-.45, -.12, u) - .9 * ss(.0, .1, u), .05 - .27 * ss(-.45, -.1, u) + .22 * ss(.0, .1, u)
         else:                                                      # clamp, shake, let go
-            g = ss(.62, 1.15, u); x = 314 + 7 * np.sin(hit * 40) * np.exp(-hit * 3) + row(402) - 430 * g; y, op, tl = 420 + 16 * g, -.12 + .62 * bump(u, .78, .16), .06 * np.sin(hit * 38) * np.exp(-hit * 3)
-        put_dog(a, x, y, op, tilt=tl, ear=-.25 * (hit > -.3) + .12 * np.sin(t * 30) * (0 < hit < .6))
+            g = ss(.62, 1.15, u); x = 290 + 7 * np.sin(hit * 40) * np.exp(-hit * 3) + row(402) - 430 * g; y, op, tl = 404 + 16 * g, -.2 + .62 * bump(u, .78, .16), .06 * np.sin(hit * 38) * np.exp(-hit * 3)
+        put_dog(a, x, y, op, tilt=tl, sunk=0 < hit < .55, ear=-.25 * (hit > -.3) + .12 * np.sin(t * 30) * (0 < hit < .6))
         if -.35 < u < 1.1:                                         # spit strings and drops
             for i in range(16):
                 g = R[i]; v = (u * 2.2 + g[0]) % 1
@@ -89,8 +97,8 @@ def street_scene(t):
     if 22.7 < t < 25.3:                                            # soap and running water
         g = ss(22.75, 23.05, t) * (1 - ss(25.1, 25.3, t))
         x0 = 120 + (X[0, 0]); end = 395
-        cx = 110 + (Y - 40) * .47 + 5 * np.sin(Y / 15 - t * 30)
-        m = (np.abs(X - cx) < 17 + 3 * np.sin(Y / 9 - t * 40)) & (Y < 40 + 365 * ss(22.72, 22.95, t)) & (Y > -1) & (X < bx + 8)
+        cx = 182 + 103 * (np.clip(Y - 190, 0, 999) / 212) ** .8 + 3 * np.sin(Y / 15 - t * 30)
+        m = (np.abs(X - cx) < 15 + 3 * np.sin(Y / 9 - t * 40)) & (Y < 196 + 209 * ss(22.72, 22.95, t)) & (Y > 190) & (X < bx + 8)
         v = .55 + .3 * np.sin((X - cx) / 4 + Y / 40 - t * 22) + .1 * np.sin(Y / 6 - t * 50)
         c = tone(np.clip(v, 0, .99), pal('3a8ac0 6ab8dc a4e0f0 e4fbff ffffff'), .5)
         a[m] = c[m] * .78 + a[m] * .22
@@ -100,7 +108,8 @@ def street_scene(t):
             a[m] = c[m] * .6 + a[m] * .4
         for i in range(70):                                        # splash
             q = R[i]; v = (t * (1.6 + q[0]) + q[1]) % 1; an = -2.9 + 2.6 * q[2]
-            dots(a, bx + np.cos(an) * 150 * v * q[3], 400 + np.sin(an) * 130 * v * q[3] + 230 * v * v, 1 + (i % 4 == 0), ('ffffff', 'a4e0f0', '6ab8dc')[i % 3])
+            dots(a, bx + np.cos(an) * 150 * v * q[3], 400 + np.sin(an) * 130 * v * q[3] + 230 * v * v, 1 + (i % 4 == 0), ('ffffff', 'a4e0f0', 'c8f09a' if t < 24 else '6ab8dc')[i % 3])
+        paste(a, HOSE, 186 - 260 * (1 - g), 186 + 2 * np.sin(t * 9), .72, (196, 70), .95)
         f = ss(23.1, 24.3, t) * (1 - .55 * ss(24.5, 25.2, t))
         for i in range(int(90 * f)):                               # foam
             q = R[i + 90]; slide = (t * .25 * q[4]) % 1 * 90
@@ -109,8 +118,6 @@ def street_scene(t):
             d = np.hypot(X[y0:y1, x0_:x1] - x, Y[y0:y1, x0_:x1] - y); z = a[y0:y1, x0_:x1]
             z[d < r] = hexc('ffffff'); z[(d < r) & (d > r - 1.6)] = hexc('a8cfe4')
             k = (d < r - 1.6) & (Y[y0:y1, x0_:x1] > y + r * .25); z[k] = hexc('dcecf8')
-            if i % 9 == 0:                                         # viruses washed away
-                paste(a, VIR, x - 40 - 60 * slide / 90, y + 40 + 2 * slide, i + t * 4, (50, 32), .26)
     if 1.0 < t < 1.9 or 36.6 < t < 37.6:                           # target brackets
         g = 1 - ss(1.0, 1.2, t) if t < 3 else 1 - ss(36.6, 36.8, t); h = 46 + 60 * g; cx, cy = bx + 8, BITE[1] + 16
         for sx in (-1, 1):
@@ -128,8 +135,8 @@ CXT = 210                                                          # tooth colum
 def tip(t):
     """depth of the tooth (or the needle) tip"""
     if t < 20:
-        return 130 + 165 * ss(2.05, 2.9, t) + 430 * ss(2.85, 4.2, t) ** 1.2 - 900 * ss(4.9, 5.7, t)
-    return 60 + 640 * ss(25.3, 26.0, t) - 800 * ss(27.1, 27.6, t)
+        return 130 + 212 * ss(2.05, 2.9, t) + 383 * ss(2.85, 4.2, t) ** 1.2 - 900 * ss(4.9, 5.7, t)
+    return 200 + 114 * ss(25.95, 26.2, t) + 386 * ss(26.18, 26.6, t) - 800 * ss(27.55, 28.1, t)
 
 
 def half(h):
@@ -137,7 +144,7 @@ def half(h):
 
 
 def skin_scene(t):
-    needle, war = 25 < t < 27.9, t > 30
+    needle, war = 25 < t < 28.2, t > 30
     ty = tip(t) if t < 28 else -500
     deep = 725 if not needle else 0
     dx = X - CXT - (18 * (np.clip(ty - Y, 0, 500) / 430) ** 2 if not needle else 0)
@@ -147,18 +154,20 @@ def skin_scene(t):
     else:
         tw = np.where(hh > 0, half(np.maximum(hh, 0)), 0)
     hole = np.zeros((H, W))
-    opened = 0
+    opened = heal = 0
     if not needle:                                                 # the wound stays open, then knits shut
         reach = max(ty, 725 * (t > 4.2)) if t < 28 else 725
-        opened = .42 if t < 28 else .42 * (1 - ss(30.3, 33, t)) * .5
+        heal = ss(6.8, 9.2, t) if t < 28 else 1
+        opened = .42 * (1 - .68 * heal) if t < 28 else .13 * (1 - ss(30.6, 33, t))
         hole = half(np.maximum(reach - Y, 0)) * (opened if (t > 4.2 or t > 28) else 0)
     w = np.maximum(tw, hole) * (Y > SURF - 40)
     w = gf(w, (4, 0))
     sg = np.where(dx < 0, -1, 1)
     ad = np.abs(dx)
     sx = X + 30 - sg * w * np.exp(-np.maximum(ad - w, 0) / 95)
-    dent = 40 * np.exp(-(dx / 62) ** 2) * bump(ty, 318, 40) if not needle else 14 * np.exp(-(dx / 26) ** 2) * bump(ty, 318, 30)
-    p = t - 2.9 if t < 20 else t - 25.75
+    lim, wd = (340, 62) if not needle else (313, 24)               # skin follows the point, then gives way
+    dent = np.exp(-(dx / wd) ** 2) * (max(ty - SURF + 3, 0) if ty < lim else (lim - SURF + 3) * np.exp(-(ty - lim) / 45)) * (t < 4.9 or needle and t < 27.5)
+    p = t - 2.9 if t < 20 else t - 26.2
     wave = 7 * np.exp(-p * 3) * np.sin(np.hypot(dx, Y - 400) / 17 - p * 30) if p > 0 and p < 1.5 else 0
     puff = 12 * np.exp(-np.maximum(ad - w, 0) / 60) * (w > 1) * np.clip((420 - Y) / 120, 0, 1)
     sy = Y + 40 + puff - dent * np.clip((620 - Y) / 300, 0, 1) + wave + 1.6 * np.sin(X / 37 + t * 2.6)
@@ -175,6 +184,8 @@ def skin_scene(t):
         sh = np.clip(1.15 - (ad / np.maximum(w, 1)) ** 2 * .6, .5, 1.1)[..., None]
         bl = RBC[(Y - t * 40).astype(int) % 800, X.astype(int)] * sh
         a[ins] = hexc('1c0309'); a[fill] = bl[fill]
+        new = fill & (_b < heal * 1.02); a[new] = tone(np.clip(.55 + .12 * n3 + .1 * n2, 0, .99), pal('8a3a50 b0586a d88a8e f0b8ae'), .5)[new]      # clot turns into new tissue
+        cap = ins & (Y > SURF - 4) & (Y < SURF + 22) & (_b < heal * 1.02); a[cap] = tone(np.clip(.5 + .2 * n3, 0, .99), pal('3a1410 6a2a1c 9a4a2c'), .5)[cap]
     # the thing going in
     m = (ad < tw) & (hh > 0)
     if m.any():
@@ -197,16 +208,16 @@ def skin_scene(t):
                 for j in range(int(26 + 30 * g[2])):
                     dots(a, xx + 1.5 * np.sin(j / 6), yy - j, 2 if j < 9 else 1, 'd6f59a')
                 dots(a, xx - 1, yy - 3, 0, 'ffffff')
-                if i < 6: paste(a, VIR, xx, yy - 12, 1.57 + .3 * np.sin(t * 5 + i), (50, 32), .2)
+                paste(a, MINI, xx, yy - 12, 1.57 + .3 * np.sin(t * 5 + i), (13, 8), .8)
     if 0 < t - 2.9 < 1.5:                                          # cells burst from the breach
         p = t - 2.9
-        for i in range(46):
+        for i in range(22):                                        # a few drops fly, above the skin only
             g = R[i + 40]; sd = -1 if g[0] < .5 else 1
-            x, y = CXT + sd * (16 + 150 * p * g[1]), SURF + 10 - 190 * p * g[2] + 190 * p * p
-            dots(a, x, y, 3, '8a2c58'); dots(a, x, y, 2, ('f09ca4', 'fcc6c0', 'd83a3a')[i % 3])
+            x, y = CXT + sd * (16 + 120 * p * g[1]), SURF + 4 - 170 * p * g[2] + 260 * p * p
+            if y < SURF: dots(a, x, y, 1, ('d83a3a', 'f4695a', 'a8f070')[i % 3]); dots(a, x, y - 1, 0, 'ffe0d8')
     # viruses
     if 4.0 < t < 11.6:
-        for i in range(34):
+        for i in range(64):
             g = R[i + 120]; s0 = 4.1 + 2.0 * g[0]
             if t < s0: continue
             f = ss(s0, s0 + 1.3, t); h_ = ss(6.6 + g[1], 9.0 + g[1], t)
@@ -216,35 +227,49 @@ def skin_scene(t):
             e = ss(9.5 + .9 * g[0], 10.5 + .9 * g[0], t)           # drawn into the nerve ending
             x, y = x + (BULB[0] + 8 - x) * e, y + (BULB[1] - y) * e
             if e < .97 and ss(s0, s0 + .1, t) > 0:
-                paste(a, VIR, x, y, np.arctan2(y1 - y0, x1 - x0) * h_ + 1.5 * (1 - h_) + .5 * np.sin(t * 2 + i), (50, 32), .34 + .1 * g[1])
+                paste(a, MINI, x, y, np.arctan2(y1 - y0, x1 - x0) * h_ + 1.5 * (1 - h_) + .5 * np.sin(t * 2 + i), (13, 8))
         if 9.3 < t:
             k = (np.hypot(X - BULB[0], Y - BULB[1]) < 34 + 5 * np.sin(t * 14)) & (_b < .5 * ss(9.4, 11.3, t)); a[k] = hexc('9be84a')
             for i in range(5):                                     # swallowed viruses climb
                 f = (t * .9 + i / 5) % 1 * ss(10.2, 10.6, t); q = spline([BULB, (440, 712), (486, 660), (530, 590), (600, 540)], False); j = int(f * (len(q) - 1))
-                if t > 10.2: paste(a, VIR, *q[j], -.9, (50, 32), .24)
-    if 26.0 < t < 27.9:                                            # vaccine leaves the needle
+                if t > 10.2: paste(a, MINI, *q[j], -.9, (13, 8))
+    if 26.6 < t < 28.2:                                            # vaccine leaves the needle
         for i in range(90):
-            g = R[i]; f = ss(26.0 + g[0] * .9, 27.0 + g[0] * .9, t)
+            g = R[i]; f = ss(26.6 + g[0] * .6, 27.5 + g[0] * .6, t)
             if f <= 0: continue
             an = g[1] * 6.283; r_ = 190 * f * (.3 + .7 * g[2]); x, y = CXT + np.cos(an) * r_ * 1.15, 700 + np.sin(an) * r_ * .8 + 4 * np.sin(t * 5 + i)
-            if i % 5 == 0: paste(a, VDEAD, x, y, an + t, (50, 32), .3)
-            else: dots(a, x, y, 4, '0e6a70'); dots(a, x, y, 3, '3ad8c8'); dots(a, x - 1, y - 1, 1, 'e8fff8')
+            if i % 3 == 0: paste(a, MDEAD, x, y, an + t, (13, 8))
+            else: paste(a, DROP, x, y, 0, (4, 4), .6 + .5 * g[3])
     if war:                                                        # antibodies reach the wound first
-        for i in range(20):
+        for i in range(26):
             g = R[i + 120]; x, y = 195 + 150 * g[4] + 7 * np.sin(t * 3 + i), 600 + 210 * g[5] + 6 * np.cos(t * 2.6 + i)
             c = ss(31.0 + 1.1 * g[0], 31.35 + 1.1 * g[0], t); gone = ss(32.5 + .7 * g[1], 32.9 + .7 * g[1], t)
             if gone >= 1: continue
             an = g[2] * 6 + t * (1 - c) * 2
-            paste(a, VDEAD if c > .9 else VIR, x, y, an, (50, 32), .46 * (1 - gone))
+            paste(a, MDEAD if c > .9 else MINI, x, y, an, (13, 8), 1.25 * (1 - gone))
             for j in range(4):
-                b_ = an + j * 1.57 + .4; far = 260 * (1 - ss(30.3 + .9 * g[0] + .08 * j, 31.2 + 1.1 * g[0] + .06 * j, t)); r_ = 21 + far
-                if gone < .5: paste(a, ANTI, x + np.cos(b_) * r_, y + np.sin(b_) * r_, b_ - 1.571, (20, 6), .62)
+                b_ = an + j * 1.57 + .4; far = 260 * (1 - ss(30.3 + .9 * g[0] + .08 * j, 31.2 + 1.1 * g[0] + .06 * j, t)); r_ = 13 + far
+                if gone < .5: paste(a, ANTI, x + np.cos(b_) * r_, y + np.sin(b_) * r_, b_ - 1.571, (20, 6), .5)
             if 0 < t - (31.35 + 1.1 * g[0]) < .2:
                 rr = 16 + 130 * (t - 31.35 - 1.1 * g[0]); k = np.abs(np.hypot(X - x, Y - y) - rr) < 1.8; a[k] = hexc('d8fbff')
         v = View(a, 0, 0)
         for i, (x, y) in enumerate(((150, 690), (330, 850), (468, 800))):
             e = 1 - ss(31.5 + i * .2, 32.5 + i * .2, t); x += (-300 if i == 0 else 260) * e + 16 * np.sin(t * 2 + i)
             v.blob(x, y + 9 * np.cos(t * 3 + i), 40, '3f1c04 a5560f d47c1c f0a035 ffc95c ffeaa0', t * 1.6, i * 2, .15, 1, 1.1, .92, t * .6 + i, gran=1)
+    return a
+
+
+# ------------------------------------------------------------------ 2b. the shot
+def arm_scene(t):
+    a = CLINIC.copy()
+    g = ss(25.15, 25.75, t); push = ss(25.75, 26.1, t)
+    x = JAB[0] - 120 * (1 - g ** 1.6) + 3 * np.sin(t * 7) * (1 - g) + 34 * push
+    if t > 25.75:                                                  # needle disappears under the skin
+        s = SYR.copy(); s[:, max(395 - int(x - JAB[0]), 300):] = 0
+    else:
+        s = SYR
+    m = np.hypot((X - JAB[0] - 4) * 1.4, Y - JAB[1]) < 20 * ss(25.7, 25.8, t); a[m & (_b < .45)] = hexc('e8907a')
+    paste(a, s, x, JAB[1] + 2 * np.sin(t * 5) * (1 - g), 0, (395, 70))
     return a
 
 
@@ -309,20 +334,23 @@ def brain_scene(t):
     f = ss(18.3, 21.2, t)
     lim = f * 1.25
     inf = BRAINM & (BORD < lim)
-    c = a[inf]; a[inf] = np.stack([c[:, 0] * .5, c[:, 1] * .9 + 40, c[:, 2] * .34], 1).clip(0, 255)
-    k = BRAINM & (BORD > lim - .035) & (BORD < lim + .012); a[k] = hexc('e4ff90')
-    st = STEMM & ~BRAINM & (Y > 960 - 700 * ss(18.1, 18.9, t)); c = a[st]; a[st] = np.stack([c[:, 0] * .55, c[:, 1] * .95 + 20, c[:, 2] * .4], 1).clip(0, 255)
+    c = a[inf]; a[inf] = np.stack([c[:, 0] * .66, c[:, 1] * .62, c[:, 2] * .86], 1)           # sick tissue loses its colour
+    glow = np.sin(BORD * 42 - t * 13) > .35
+    k = WIRE & inf; a[k] = hexc('5fae2c'); a[k & glow] = hexc('e0ff8a')
+    k = SOMA & inf; a[k] = hexc('a8e84a'); a[k & glow] = hexc('ffffe0')
+    k = BRAINM & (BORD > lim - .02) & (BORD < lim + .006) & (_b < .6); a[k] = hexc('e4ff90')
+    st = CORE & ~BRAINM & (Y > 960 - 700 * ss(18.1, 18.9, t)); a[st] = hexc('5fae2c'); a[st & (np.sin(Y / 14 + 1.4 * np.sin(X / 4) + t * 22) > .5)] = hexc('d0ff7a')
     r = rng(6)
     pts = [(r.uniform(104, 386), r.uniform(214, 510)) for _ in range(70)]
     for i, (x, y) in enumerate(pts):
         if not BRAINM[int(y), int(x)]: continue
         b = BORD[int(y), int(x)]
         if b < lim:
-            paste(a, VIR, x + 4 * np.sin(t * 4 + i), y + 4 * np.cos(t * 5 + i), i + t * .8, (50, 32), .42 * min((lim - b) * 8, 1))
+            if i % 2: paste(a, MINI, x + 4 * np.sin(t * 4 + i), y + 4 * np.cos(t * 5 + i), i + t * .8, (13, 8), 1.1 * min((lim - b) * 8, 1))
         elif int(t * 9 + i) % 5 == 0:                              # healthy sparks still firing
             dots(a, x, y, 3, 'ffe070'); dots(a, x, y, 1, 'ffffff')
     for i in range(8):
-        y = 980 - ((t * 1.3 + i / 8) % 1) * 560; paste(a, VIR, 240 + 7 * np.sin(y / 30), y, -1.571, (50, 32), .42)
+        y = 980 - ((t * 1.3 + i / 8) % 1) * 560; paste(a, MINI, 240 + 7 * np.sin(y / 30), y, -1.571, (13, 8), 1.1)
     if t > 20.4:                                                   # alarm
         k = _b < .7 * max(np.sin((t - 20.4) * 11), 0) * np.clip((np.hypot((X - 250) / 142, (Y - 355) / 253) - .85) * 2, 0, 1); a[k] = hexc('d02838')
     return a
@@ -335,12 +363,12 @@ def factory(t):
     cells = [(270, 560, 92), (96, 360, 58), (450, 350, 62), (110, 790, 62), (440, 800, 66)]
     for i in range(150):
         g = R[i]; src = cells[i % 5]; f = (t * (.55 + .3 * g[0]) + g[1]) % 1
-        if t < 27.9 + .9 * (1 - g[2]) * (i % 5 > 0) + f * .6: continue
+        if t < 28.2 + .7 * (1 - g[2]) * (i % 5 > 0) + f * .6: continue
         an = g[3] * 6.283; r_ = src[2] * .8 + 400 * f
         paste(a, ANTI, src[0] + np.cos(an) * r_, src[1] + np.sin(an) * r_, an + 1.571 + .3 * np.sin(t * 5 + i), (20, 22), .9 + .7 * f)
     for i, (x, y, r_) in enumerate(cells):
         pop = 1 + .07 * np.sin(t * 15.1 + i)                       # throbs on the beat
-        g = ss(27.5 + i * .12, 27.8 + i * .12, t)
+        g = ss(27.8 + i * .1, 28.1 + i * .1, t)
         v.blob(x + 5 * np.sin(t * 3 + i), y, r_ * pop * g, '081a4a 1c4a9a 2f7ad0 58aaf0 9ad8ff e8fbff', t, i * 2, .035, 1, 1, 1, .2 * np.sin(t + i), ncol='2a1060 5a30a8 b08af0', gran=1)
     return a
 
@@ -352,9 +380,10 @@ SHOTS = [
     (11.4, axon_scene, [(11.4, 285, 470, 2.6), (12.0, 270, 500, 1.1), (13.3, 285, 480, 1.35), (13.8, 290, 470, 1.9), (15.0, 280, 500, 1.15), (15.4, 285, 430, 2.4)]),
     (15.3, body_scene, [(15.3, 325, 770, 4), (15.9, 318, 700, 2.4), (16.9, 285, 440, 2.3), (17.7, 270, 260, 2.3), (18.35, 270, 110, 4.6)]),
     (18.3, brain_scene, [(18.3, 245, 620, 2.2), (19.0, 250, 430, 1.35), (20.3, 250, 360, 1.5), (21.3, 250, 350, 1.9), (21.7, 250, 360, 2.1)]),
-    (22.65, street_scene, [(22.65, 270, 480, 1), (23.1, 290, 430, 1.4), (24.5, 295, 430, 1.85), (25.3, 290, 420, 2.4)]),
-    (25.2, skin_scene, [(25.2, 240, 420, 1.1), (25.8, 220, 420, 1.4), (26.2, 215, 620, 1.6), (27.5, 215, 690, 2.1), (27.7, 215, 690, 3)]),
-    (27.55, factory, [(27.55, 270, 560, 3), (28.1, 270, 540, 1.2), (29.3, 270, 560, 1.45), (30.1, 270, 540, 1.1), (30.4, 270, 560, 2.2)]),
+    (22.65, street_scene, [(22.65, 270, 480, 1), (23.1, 262, 400, 1.3), (24.5, 262, 365, 1.6), (25.3, 262, 360, 1.85)]),
+    (25.2, arm_scene, [(25.2, 270, 440, 1.02), (25.75, 265, 420, 1.35), (26.2, 285, 402, 3.2)]),
+    (26.05, skin_scene, [(26.05, 215, 340, 1.6), (26.25, 215, 360, 1.5), (26.65, 215, 640, 1.6), (27.9, 215, 690, 2.2), (28.1, 215, 690, 3)]),
+    (27.9, factory, [(27.9, 270, 560, 3), (28.4, 270, 540, 1.2), (29.3, 270, 560, 1.45), (30.1, 270, 540, 1.1), (30.4, 270, 560, 2.2)]),
     (30.3, skin_scene, [(30.3, 290, 700, 1.25), (31.0, 285, 700, 1.7), (32.5, 285, 710, 2.0), (33.3, 340, 720, 1.7), (33.7, 400, 745, 3)]),
     (33.6, body_scene, [(33.6, 328, 760, 3.2), (34.1, 320, 720, 2.1), (35.1, 272, 250, 2.0), (35.8, 270, 180, 2.5), (36.2, 270, 150, 3)]),
     (36.1, street_scene, [(36.1, 290, 430, 2.2), (36.7, 295, 425, 1.7), (37.8, 290, 430, 1.55), (38.6, 270, 480, 1.08), (39.3, 272, 478, 1.05), (39.9, 270, 480, 1), (41, 270, 480, 1)]),
@@ -368,7 +397,7 @@ def cam(K, t):
     u = .45 * u + .55 * u * u * (3 - 2 * u)
     x, y = k[i, 1:3] + (k[i + 1, 1:3] - k[i, 1:3]) * u
     z = np.exp(np.log(k[i, 3]) * (1 - u) + np.log(k[i + 1, 3]) * u)
-    for t0, amp in ((.1, 15), (2.9, 9), (25.75, 6)):               # hits kick the camera
+    for t0, amp in ((.1, 15), (2.9, 9), (25.75, 6), (26.2, 6)):               # hits kick the camera
         if t0 <= t < t0 + .6:
             j = amp * np.exp(-(t - t0) * 8); x += j * np.sin(t * 92); y += j * np.cos(t * 79)
     vw, vh = W / z, H / z
@@ -403,7 +432,8 @@ def raw(t):
 
 
 LABELS = [  # title, meaning, start, end, side, target in the scene
-    ('DOG BITE', 'TEETH CARRY INFECTED SALIVA', 2.45, 4.3, 'r', lambda t: (CXT + 20, tip(t) - 110)),
+    ('RABIES FROM DOGS', 'UP TO 99 PERCENT OF HUMAN CASES', .5, 1.95, 'r', lambda t: (BITE[0], BITE[1])),
+    ('CANINE TOOTH', 'CARRIES INFECTED SALIVA', 2.45, 4.3, 'r', lambda t: (CXT + 20, tip(t) - 110)),
     ('RABIES VIRUS', 'LIVES IN THE SALIVA', 5.1, 6.85, 'r', lambda t: (CXT + 2, 640)),
     ('NO SYMPTOMS YET', 'THIS CAN LAST 1 TO 3 MONTHS', 7.2, 9.0, 'l', lambda t: (290, 690)),
     ('NERVE ENDING', 'THE VIRUS SLIPS INSIDE', 9.6, 11.3, 'l', lambda t: BULB),
@@ -412,8 +442,8 @@ LABELS = [  # title, meaning, start, end, side, target in the scene
     ('SPINAL CORD', 'THE LAST STOP BEFORE THE BRAIN', 16.5, 18.15, 'r', lambda t: (270, 330)),
     ('BRAIN', 'AFTER SYMPTOMS NEARLY ALWAYS FATAL', 18.9, 21.4, 'r', lambda t: (300, 300)),
     ('WASH IT NOW', 'SOAP AND WATER FOR 15 MINUTES', 23.1, 25.0, 'r', lambda t: (BITE[0] + 30, BITE[1] + 30)),
-    ('VACCINE', 'GET IT BEFORE SYMPTOMS START', 25.55, 27.4, 'r', lambda t: (CXT + 6, min(tip(t) - 30, 670))),
-    ('ANTIBODIES', 'BUILT TO GRAB THE VIRUS', 28.2, 30.1, 'l', lambda t: (270, 560)),
+    ('VACCINE', 'GET IT BEFORE SYMPTOMS START', 25.45, 27.6, 'r', lambda t: JAB if t < 26.05 else (CXT + 6, min(tip(t) - 30, 670))),
+    ('PLASMA CELL', 'POURS OUT ANTIBODIES', 28.4, 30.15, 'l', lambda t: (320, 590)),
     ('VIRUS CAUGHT', 'ANTIBODIES LOCK IT DOWN', 31.0, 32.9, 'l', lambda t: (195 + 150 * R[124][4], 600 + 210 * R[124][5])),
     ('BRAIN SAFE', 'RABIES STOPPED IN TIME', 34.5, 36.0, 'r', lambda t: (284, 110)),
     ('ANY ANIMAL BITE', 'SEE A DOCTOR THE SAME DAY', 36.7, 38.5, 'r', lambda t: (BITE[0] + 8, BITE[1] + 8)),
@@ -431,8 +461,8 @@ def chips(t):
     if 18.3 <= t < 21.6: return ('DAY %d' % c(18.3, 21.3, 46, 60), 'ff'), None
     if 21.6 <= t < 22.65: return ('REWIND', 'rew'), None
     if 22.65 <= t < 25.2: return ('MINUTE %d' % c(22.9, 25.1, 1, 15), 'ff'), None
-    if 25.2 <= t < 27.55: return ('SAME DAY', 'ff'), None
-    if 27.55 <= t < 33.6: return ('DAY %d' % c(27.6, 33.2, 3, 21), 'ff'), None
+    if 25.2 <= t < 27.9: return ('SAME DAY', 'ff'), None
+    if 27.9 <= t < 33.6: return ('DAY %d' % c(27.9, 33.2, 3, 21), 'ff'), None
     if 33.6 <= t < 38.5: return ('WEEKS LATER', 'ff'), None
     return None, None
 
