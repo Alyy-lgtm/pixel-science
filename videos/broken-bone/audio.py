@@ -1,8 +1,8 @@
-"""Broken Bone - original chiptune (144 BPM, 22 bars = 36.667 s) + recorded SFX, loop-safe (tails wrap)."""
+"""Broken Bone - original chiptune (158.4 BPM, 22 bars = 33.333 s) + recorded SFX, loop-safe (tails wrap)."""
 import sys, subprocess, numpy as np
 from scipy.signal import butter, sosfilt, resample_poly
 from scipy.ndimage import maximum_filter1d, uniform_filter1d
-SR = 48000; BEAT = 60 / 144; BAR = 4 * BEAT; N = int(round(SR * 1100 / 30))
+SR = 48000; SPEED = 1.1; BEAT = 60 / 144 / SPEED; BAR = 4 * BEAT; N = int(round(SR * 1000 / 30))
 sfxdir, out = sys.argv[1], sys.argv[2]
 mus = np.zeros((N, 2)); fx = np.zeros((N, 2)); duck = np.zeros(N)
 hz = lambda m: 440 * 2 ** ((m - 69) / 12)
@@ -84,7 +84,7 @@ def load(n):
 S = {n: load(n) for n in 'barrel bite bubbles crack1 crack2 debris debris2 deep fan glitch heart magic pop pop2 puff ratchet riser skate sparkle splash squelch squish subdrop thud whoosh'.split()}
 log = []
 def sfx(n, t, g, d=None, sp=1., pan=0., rev=False, lp=None, dk=.5):
-    x = S[n]
+    x = S[n]; t = t / SPEED                              # cues are written in story time
     if sp != 1: x = np.interp(np.arange(0, len(x) - 1, sp), np.arange(len(x)), x)
     if d: x = x[:int(d * SR)].copy()
     if rev: x = x[::-1]
@@ -95,14 +95,14 @@ def sfx(n, t, g, d=None, sp=1., pan=0., rev=False, lp=None, dk=.5):
     duck[i] = np.maximum(duck[i], dk * np.minimum(1, uniform_filter1d(maximum_filter1d(np.abs(x), 1200), 1200) * 1.6))
     log.append((round(t, 2), n))
 def blip(t, ms, g=.16, gap=.07):
-    for k, m in enumerate(ms): add(fx, note(m, .06, 'sq', .25, dec=14), t + k * gap, g, .2 * (-1) ** k)
+    for k, m in enumerate(ms): add(fx, note(m, .06, 'sq', .25, dec=14), t / SPEED + k * gap, g, .2 * (-1) ** k)
 # --- every cue sits on the frame of its picture
 sfx('whoosh', 36.25, .5, pan=-.2)
 sfx('thud', .1, 1.0, dk=.7); sfx('deep', .1, .8, dk=.6); sfx('crack2', .12, .95, dk=.7); sfx('debris', .17, .5); sfx('skate', .22, .32, .9, pan=.5, dk=.1)
 sfx('fan', .25, .3, pan=.5, dk=.1); sfx('fan', .5, .2, pan=.7, sp=1.2, dk=.1)
 blip(1.12, (82, 89), .13); sfx('whoosh', 1.55, .5, sp=.8); sfx('splash', 1.95, .45)
 sfx('glitch', 2.3, .6, .64); sfx('crack2', 2.5, .25, .4, rev=True)
-sfx('riser', 4.6 - len(S['riser']) / SR * .93, .55, dk=.2)
+sfx('riser', 4.6 - len(S['riser']) / SR * .93 * SPEED, .55, dk=.2)
 for k, tt in enumerate((3.98, 4.15, 4.28, 4.38, 4.46, 4.53)): sfx('crack1', tt, .3 + .05 * k, .14, sp=1 + .06 * k, pan=(-1) ** k * .2)
 sfx('crack2', 4.6, 1.0, sp=.85, dk=.8); sfx('thud', 4.6, 1.0, sp=.8, dk=.8); sfx('barrel', 4.6, .7, dk=.6); sfx('subdrop', 4.62, .7, 1.6, dk=.5); sfx('debris2', 4.72, .5)
 sfx('splash', 4.95, .5); sfx('debris', 5.5, .3)

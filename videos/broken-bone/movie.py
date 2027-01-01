@@ -3,7 +3,8 @@ import numpy as np
 from engine import hexc, ss, lin, text, hud, macro, BAYER
 from micro import micro, mac, fline, W as WW, H as WH, FY
 
-DUR = 1100 / 30
+SPEED = 1.1                            # story time runs 1.1x: 36.667 s of story in 1000 frames
+FRAMES = 1000
 # time, centre x, centre y, zoom. Zoom 1 = the whole 540x960 slice
 CAM = [(1.9, 270, 500, 2.3), (2.3, 270, 480, 1.0), (2.95, 270, 480, 1.0), (3.5, 285, 470, 1.12), (4.55, 268, 498, 2.25), (4.72, 275, 505, 1.5),
        (5.3, 285, 510, 2.0), (6.9, 305, 505, 2.3), (7.5, 262, 520, 1.3), (8.8, 240, 500, 1.5), (9.5, 372, 430, 2.1), (11.0, 395, 455, 2.35),
