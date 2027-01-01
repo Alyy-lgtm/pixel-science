@@ -86,6 +86,9 @@ RBC = packed_cells(3)
 CLOT = packed_cells(3, p='1d060a 350a10 561019 731b22 8a2c2c a8483f')
 
 
+VM = np.zeros((TH, W), int)                                    # vessel lumen: -1 artery, 1 vein
+
+
 def make_soft():
     wob = 2.2 * np.sin(RY / 31) + 1.3 * np.sin(RY / 13 + 1)
     side = np.where(TX < CX, -1, 1)
@@ -121,6 +124,7 @@ def make_soft():
         img[w1] = p[3]
         img[m & (q * s < -hw + 2.6) & (q * s > -hw + 1.1)] = p[4]
         k = m & (np.abs(q) <= hw - 2.6)
+        VM[k] = s
         img[k] = (RBC if s < 0 else RBC[:, :, [0, 1, 2]] * [.55, .6, 1.5] + [5, 5, 25])[k].clip(0, 255)
     # nerve
     q = d - 90 - 2 * np.sin(RY / 25)
@@ -334,10 +338,10 @@ LABELS = [
     ('MACROPHAGES', 16.9, 18.4, 20, None),
     ('SOFT CALLUS', 19.3, 20.9, 184, (193, 284)),
     ('OSTEOCLASTS', 21.9, 23.3, 20, (104, 265)),
-    ('OSTEOBLASTS', 23.9, 25.3, 184, (200, 272)),
+    ('OSTEOBLASTS', 23.9, 25.3, 184, (207, 272)),
     ('HARD CALLUS', 26.0, 27.6, 22, (79, 288)),
     ('REMODELING', 29.0, 30.7, 184, (180, 290)),
-    ('HEALED BONE', 33.9, 35.3, 182, (137, 268)),
+    ('HEALED BONE', 33.9, 35.3, 182, (122, 262)),
 ]
 HUDS = [(2.3, 2.95, 'REWIND', 'rew'), (2.95, 5.2, 'SLOW', 'slow'), (5.2, 11.5, 'MINUTES', 'ff'),
         (11.5, 16, 'HOURS', 'ff'), (16, 21.4, 'DAYS', 'ff'), (21.4, 28.2, 'WEEKS', 'ff'),
@@ -368,6 +372,8 @@ def overlay(a, t):
                 a[y - 2:y + 3, x - 2:x + 3] = hexc('10161c')
                 a[y - 1:y + 2, x - 1:x + 2] = 255
             if n > 0:
+                if t > 32:                                          # dark plate over the bright sky
+                    a[ly - 4:ly + 11, lx - 5:lx + 6 * len(s[:n]) + 4] = hexc('060b10')
                 text(a, lx, ly, s[:n])
 
 
@@ -405,7 +411,7 @@ def state(t):
     s['dx'] = (23 * sn + 3 * (wob - 1) * (q > 4.8)) * (1 - setb)
     s['rot'] = .1 * sn * (1 - setb)
     s['gap'] = 15 * sn - 6 * setb
-    s['hem'] = (ss(4.6, 8.2, q) * .86 + .14 * ss(9, 13, q)) * (1 - ss(27.8, 30.5, q))
+    s['hem'] = ((.3 * ss(4.6, 4.9, q) + .7 * ss(4.8, 7.8, q)) * .86 + .14 * ss(9, 13, q)) * (1 - ss(27.8, 30.5, q))
     s['clot'] = ss(8.5, 13, q)
     s['fib'] = lin(10.4, 13.2, q)
     s['soft'] = ss(17.6, 20.6, q)
@@ -437,6 +443,10 @@ def micro(t):
         return T[np.clip(np.rint(y + PAD).astype(int), 0, TH - 1), np.clip(np.rint(x).astype(int), 0, W - 1)]
 
     a = samp(SOFT, sx, sy).copy()
+    vm = samp(VM, sx, sy)                                          # blood keeps flowing
+    fa, fv = samp(RBC, sx, (sy - t * 34) % H), samp(RBC, sx, (sy + t * 20) % H)
+    a[vm < 0] = fa[vm < 0]
+    a[vm > 0] = (fv * [.55, .6, 1.5] + [5, 5, 25]).clip(0, 255)[vm > 0]
     # shadow next to bone for depth
     near = np.abs(sx - CX + .5)
     a *= (1 - .35 * (1 - ss(48, 60, near)))[..., None]
@@ -552,8 +562,8 @@ def micro(t):
             if q > 8 and i % 3:
                 continue
             fade = 1 - T
-            x = CX + ux * 42 + np.sign(ux) * T * 62 * sp * R
-            y = fline(np.array([CX + ux * 42.]))[0] + uy * 60 * T * R + 10 * T
+            x = CX + ux * 42 + np.sign(ux) * T * 62 * sp * max(R, .6)
+            y = fline(np.array([CX + ux * 42.]))[0] + uy * 60 * T * max(R, .6) + 10 * T
             if fade > .1:
                 c.rect(x, y, 3, 3, '8f1420')
                 c.rect(x, y, 2, 2, 'e8413f')
@@ -806,13 +816,13 @@ def macro(t, still=False):
     hitq = t - .1
     sh = 0
     if not later and 0 <= hitq < .5:
-        sh = int(round(5 * np.exp(-hitq * 9) * np.cos(hitq * 70)))
+        sh = 0                                                     # fixed camera: no shake
     kink = 0
     if not later and hitq >= 0:
         kink = 15 * ss(0, .1, hitq) + 7 * np.exp(-hitq * 6) * np.cos(hitq * 32)
     # skateboard shoots away
     bt = t if not later else t - DUR
-    bx = 168 + 210 * bt if (not later or t > 35.9) else 999
+    bx = 168 + 210 * bt if (not later or t > 35.6) else 999
     c = Cv(a)
     if bx < 330:
         by = 338
@@ -842,7 +852,9 @@ def macro(t, still=False):
     # bones for the x-ray view
     xr = np.zeros((H, W), bool)
     body = np.zeros((H, W), bool)
-    for f in FING[:2]:
+    wg = ss(32.07, 32.3, t) * (1 - ss(35.2, 35.5, t)) if later else 0    # fingers test themselves
+    FG = [(p, (q[0], q[1] - wg * (3.5 + 3.5 * np.sin(t * 9 - i * .9))), r0, r1) for i, (p, q, r0, r1) in enumerate(FING)]
+    for f in FG[:2]:
         capsule(a, *f, dy, body, xr)
     palm = np.hypot((X - 122) / 30, (Y - dy - 376) / 23) < 1
     va = .55 + o * .3 - .28 * (np.abs(o) > .88) + .045 * N1 - .1 * np.exp(-((o + .25) / .12) ** 2) * (yy > 150)
@@ -853,7 +865,7 @@ def macro(t, still=False):
         b = ss(.55, 1.9, t)
         dm = np.hypot((X - cx - 4) / 36, (yy - 262) / 44) + .1 * N1 + .06 * N3
         for lim, cc in ((1.0 * b, 'd98a78'), (.76 * b, 'bd5f72'), (.5 * b, '8f3f6b'), (.27 * b, '5f2a5a')):
-            k = dm < lim
+            k = (dm < lim) & (b > 0)
             col[k] = hexc(cc) * .72 + col[k] * .28
     a[arm] = col[arm]
     pv = .6 + (X - 122) / 30 * .2 - (Y - dy - 376) / 23 * .3
@@ -867,9 +879,9 @@ def macro(t, still=False):
     if sh == sh and hitq > .0 or later:                            # wrist creases
         k = arm & (np.abs(yy - WY + 3 - 4 * o * o) < .7)
         a[k] = hexc('a85a4a')
-    for f in FING[2:] + THUMB:
+    for f in FG[2:] + THUMB:
         capsule(a, *f, dy, body, xr)
-    for f in FING:                                                 # nails
+    for f in FG:                                                   # nails
         x, y = f[1][0] + 1, f[1][1] + dy - 3
         c.rect(x, y, 5, 4, 'ffe6d8')
         c.rect(x, y + 3, 5, 1, 'c98478')
@@ -889,8 +901,6 @@ def macro(t, still=False):
         xr |= m
     for px, py in ((110, 360), (120, 358), (130, 362), (114, 369), (125, 370)):
         xr |= np.hypot(X - px, Y - dy - py) < 5
-    for f in FING:
-        u = np.linspace(0, 1, 30)[:, None]
     # sleeve
     sl = (yy < 118 + 5 * o) & (np.abs(o) < 1.17 + .05 * np.sin(yy / 6))
     sv = .5 + o * .28 + .1 * np.sin(yy / 9 + o * 4) + .06 * N1
@@ -990,7 +1000,7 @@ def macro(t, still=False):
                 c.line([(x + sx * 12 + d, y + d), (x + d, y + d), (x + d, y + sy * 12 + d)], c2)
     if sh:
         a = np.roll(a, sh, 0)
-    if .1 <= t < .134:
+    if .1 <= t < .12:
         a = 255 - (255 - a) * .3
     return a.clip(0, 255)
 
