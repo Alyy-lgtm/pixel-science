@@ -1,5 +1,10 @@
 # Pixel-art tools — all free (and the paid ones to avoid)
 
+> **Music + SFX live in their own file:** `tools/music-and-sfx.md` —
+> BeepBox (chiptune), ChipTone / jsfxr / Bfxr (retro SFX), free libraries,
+> Audacity (mixing). All free. The video has no voice, so the audio tools
+> matter as much as the pixel art.
+
 ## The $0 routes — use these
 
 ### Pixel art editors (draw + animate)

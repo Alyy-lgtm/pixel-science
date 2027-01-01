@@ -92,9 +92,18 @@ subject, and a shape that is easy to recognize when small.
 
 ## Step 7 — Music + SFX (no voice)
 
-- **8-bit chiptune music** (three moods, or a local MP3/WAV track with
-  the mixer auto-ducking it behind SFX) + **foley SFX** (impact, rewind
-  glitch, slow-mo, squelch, cell movement).
+- **8-bit chiptune music** — make the track in **BeepBox** (free,
+  browser, no account; export WAV) — three short loops: a tense hook
+  loop, a slow eerie loop for the slow-mo, a warm rising loop for the
+  healing time-lapse. Deeper control: **Furnace** or **FamiTracker**.
+  Full tool list in `tools/music-and-sfx.md`.
+- **Foley SFX** — generate them in **ChipTone** (free, CC0 — first
+  choice), **jsfxr** (free, fastest), or **Bfxr** (free, widest range):
+  impact, rewind glitch, slow-mo, squelch, cell movement. Ready-made
+  sounds only from **Freesound** (check each license), **Pixabay**, or
+  **Mixkit** — and only when you cannot generate the sound.
+- **Mix in Audacity** (free) — music bed under SFX at all times, duck it
+  when an SFX plays.
 - **No voice, no narration, ever.** Continuous bed, no silent gaps.
   Loudest at the hook and at the slow-mo penetration.
 - SFX are sparse — one sound per beat, never overlapping the music.

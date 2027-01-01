@@ -44,6 +44,9 @@ fact check, or the QA is not finished.
    1–2 seconds; the time HUD (top-left) changes with every beat.
 10. **Music + SFX only** — 8-bit chiptune + foley SFX. No voice, no
     narration, ever. Loudest at the hook and at the slow-mo penetration.
+    The exact tools are in `tools/music-and-sfx.md`: **BeepBox** for the
+    chiptune track, **ChipTone** (CC0) or **jsfxr** / **Bfxr** for the
+    retro SFX, **Audacity** to mix them. All free.
 11. **Export** — 1080x1920, 30 fps, MP4, 25–40 seconds, seamless loop. No
     end card, no CTA, no subscribe text.
 12. **QA before delivery** — 6-panel contact sheet, every frame checked.

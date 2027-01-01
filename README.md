@@ -24,6 +24,7 @@ No end card.
 | `format/arrow-healing-reference.md` | The worked example — the arrow video, beat by beat, all 12 labels and 8 time markers. |
 | `workflows/make-a-video.md` | The step-by-step workflow with the prompts, from topic to finished MP4. |
 | `tools/pixel-art-tools.md` | The tools — all free — plus the paid ones to avoid, and the fact sources. |
+| `tools/music-and-sfx.md` | **The music + SFX tools** — BeepBox (chiptune), ChipTone / jsfxr / Bfxr (retro SFX), free libraries, Audacity (mixing). All free. |
 | `.claude/skills/pixel-science-explainer/SKILL.md` | The skill Claude follows to make a video from a topic. |
 
 ## How Claude uses it
