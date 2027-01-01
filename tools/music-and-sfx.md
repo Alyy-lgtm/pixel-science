@@ -52,6 +52,40 @@ Audacity.
 | Rebuilding | Rising chime | ChipTone "1UP" / "Coin" |
 | Payoff (scar) | Soft pop | jsfxr "Blip" |
 
+## The 3-tool SFX pipeline — Openverse → Earshot → Real SFX
+
+> These three tools work as a pipeline, from a viral creator reel
+> (artem.novitckii, Dec 2026): **Openverse finds the sounds, Earshot
+> checks which one fits, and Real SFX puts it on the exact frame.** All
+> three are free and open source. Exact names, exactly as in the reel.
+
+| # | Tool | Repo | What it does | Cost |
+|---|---|---|---|---|
+| 1 | **Openverse** | [WordPress / openverse](https://github.com/WordPress/openverse) (1,505★) | WordPress's search engine for openly licensed media. Indexes **5M+ audio files** (Wikimedia Commons, Jamendo, Freesound). **Free public API, no key needed:** `https://api.openverse.org/v1/audio/?q=SEARCH_WORDS&license=cc0` (anonymous: 20 requests a minute, 200 a day). Claude searches and downloads the files on its own. **Always use `license=cc0`** — CC0 needs no attribution; other licenses do. | **Free** |
+| 2 | **Earshot** | [Leonxlnx / earshot](https://github.com/Leonxlnx/earshot) (8,376★, MIT) | "Sound effects for coding agents: ask in plain words and earshot renders the sound in code. CPU-only, no audio files." Two jobs: **`listen`** — runs two listening models on your laptop and scores each downloaded sound against a plain description like "a short airy swipe whoosh", because Claude can't hear; **`forge` / `sfx` / `kit`** — renders a sound in code (252-sound bank) or a whole sound kit at once when nothing fits. Install: `npx skills add Leonxlnx/earshot` + MCP `earshot[listen,mcp] @ git+https://github.com/Leonxlnx/earshot`, or git clone + Python .venv + `pip install -e .`. Needs Python 3.10+ and ffmpeg / ffprobe. | **Free** |
+| 3 | **Real SFX** | [Clipwing / skills](https://github.com/Clipwing/skills) (452★) — folder `skills/real-sfx` | A free Claude Code skill. Finds the moments in your video that need a sound, puts each one on the **exact frame**, keeps your voice and music, and lowers the effects while you're talking. Ships with **78 CC0 UI sounds**; bring your own library for the rest. Scripts MIT, bundled UI sounds CC0. Install: `git clone https://github.com/Clipwing/skills.git clipwing-skills`, then copy `skills/real-sfx` into `~/.claude/skills/real-sfx` and restart Claude Code. | **Free** |
+
+**How the pipeline runs for one video:**
+
+1. **Openverse finds** — Claude searches the API for each beat's sound
+   (`q=whoosh&license=cc0`, `q=impact&license=cc0`…) and downloads the
+   CC0 files into `sfx/`.
+2. **Earshot checks the fit** — `listen` scores every downloaded file
+   against the beat's plain description and keeps only the best fit. If
+   nothing fits, `forge` renders the sound in code.
+3. **Real SFX puts it on the frame** — it reads the timeline, places
+   each picked sound on its exact frame, and hands back a new MP4 + a
+   separate SFX WAV + a report of which sound went where.
+
+**Two things to know for OUR format:**
+
+- **Our video has no voice** — so Real SFX's "duck while you're
+  talking" does not apply. Its job here is frame-exact placement only;
+  the ducking rule stays "music ducks under SFX", done in Audacity.
+- **Do not confuse the names:** the earshot repo also has a skill called
+  **real-sound** (same job, from Leonxlnx/earshot). The reel says
+  **Real SFX** (Clipwing/skills) — use that one.
+
 ## Ready-made SFX + music libraries (free, no subscription)
 
 | Library | Where | What it is | License |

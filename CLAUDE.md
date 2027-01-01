@@ -46,7 +46,10 @@ fact check, or the QA is not finished.
     narration, ever. Loudest at the hook and at the slow-mo penetration.
     The exact tools are in `tools/music-and-sfx.md`: **BeepBox** for the
     chiptune track, **ChipTone** (CC0) or **jsfxr** / **Bfxr** for the
-    retro SFX, **Audacity** to mix them. All free.
+    retro SFX, and the 3-tool pipeline **Openverse → Earshot → Real SFX**
+    for real recorded sounds (Openverse finds CC0 sounds, Earshot checks
+    the fit, Real SFX puts each one on the exact frame). **Audacity** to
+    mix them. All free.
 11. **Export** — 1080x1920, 30 fps, MP4, 25–40 seconds, seamless loop. No
     end card, no CTA, no subscribe text.
 12. **QA before delivery** — 6-panel contact sheet, every frame checked.

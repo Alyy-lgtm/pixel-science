@@ -104,6 +104,12 @@ subject, and a shape that is easy to recognize when small.
   **Mixkit** — and only when you cannot generate the sound.
 - **Mix in Audacity** (free) — music bed under SFX at all times, duck it
   when an SFX plays.
+- **Real recorded sounds (the 3-tool pipeline):** **Openverse** finds CC0
+  sounds (free API, no key), **Earshot** checks which one fits (Claude
+  can't hear — Earshot listens and scores them), **Real SFX** puts each
+  one on the exact frame. Full detail in `tools/music-and-sfx.md`. Our
+  video has no voice, so Real SFX's job here is frame-exact placement
+  only.
 - **No voice, no narration, ever.** Continuous bed, no silent gaps.
   Loudest at the hook and at the slow-mo penetration.
 - SFX are sparse — one sound per beat, never overlapping the music.
