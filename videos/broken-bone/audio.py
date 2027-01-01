@@ -52,25 +52,27 @@ for b, c in enumerate(prog):
     t0 = b * BAR
     if c is None: continue
     root, ch = c
-    warm = b >= 10
+    warm = b >= 10; fill = b % 4 == 3 or b == 21
     for s in range(8):                                   # bass in eighths
-        m = root + (12 if s in (3, 6) else 0)
-        add(mus, note(m, BEAT * .42, 'tri', dec=2), t0 + s * BEAT / 2, .44)
-        add(mus, note(m, BEAT * .3, 'sq', .5, dec=9), t0 + s * BEAT / 2, .07)
+        m = root + (12 if s % 2 else 0)
+        add(mus, note(m, BEAT * .42, 'tri', dec=2), t0 + s * BEAT / 2, .46)
+        add(mus, note(m, BEAT * .3, 'sq', .5, dec=9), t0 + s * BEAT / 2, .1)
     if b >= 3:
         pat = [0, 1, 2, 1, 3, 2, 1, 2] * 2 if warm else [0, 2, 1, 2] * 4
         cc = ch + [ch[0] + 12]
         st = BEAT / 4
         for s in range(16):
-            if not warm and s % 2 and b < 7: continue
             add(mus, note(cc[pat[s]] + 12, st * .8, 'sq', .25, dec=9), t0 + s * st, .075, .3 if s % 2 else -.3)
     for s in range(4):
-        if b < 20 or s < 4: add(mus, kick(), t0 + s * BEAT, .5 if s % 2 == 0 else .25 if warm else 0)
-        if s % 2: add(mus, snare(), t0 + s * BEAT, .2 if b not in (7, 8, 9) else .1)
-        add(mus, hat(), t0 + (s + .5) * BEAT, .05)
+        add(mus, kick(), t0 + s * BEAT, .56)
+        if s % 2: add(mus, snare(), t0 + s * BEAT, .27)
+        add(mus, hat(), t0 + (s + .5) * BEAT, .07)
+    add(mus, kick(), t0 + 2.5 * BEAT, .34)
+    if fill:
+        for k in range(4): add(mus, snare(), t0 + (3 + k / 4) * BEAT, .1 + .05 * k)
     for bt, m, L in lead.get(b, []):
         x = note(m, L * BEAT * .92, 'sq', .5 if warm else .25, .005, .07, 1.6)
-        add(mus, x, t0 + bt * BEAT, .13); add(mus, x, t0 + (bt + .75) * BEAT, .035, .6)
+        add(mus, x, t0 + bt * BEAT, .15); add(mus, x, t0 + (bt + .75) * BEAT, .035, .6)
 # rewind + slow motion: eerie half-time bed (bars 1-2)
 for k, m in enumerate((46, 46, 41, 46)): add(mus, note(m, BEAT * 1.9, 'tri', dec=.5), BAR + k * 2 * BEAT, .5)
 for k, m in enumerate((70, 77, 76, 73, 70, 77, 76, 69)): add(mus, note(m, BEAT * .9, 'sq', .125, .01, .2, 2), BAR + k * BEAT, .085, (-1) ** k * .35)
@@ -79,7 +81,7 @@ def load(n):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{sfxdir}/{n}.wav', '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
     x = np.frombuffer(raw, 'f4').astype(float); x = x / np.abs(x).max()
     return x[max(np.argmax(np.abs(x) > .06) - 60, 0):]
-S = {n: load(n) for n in 'bubbles crack1 crack2 debris debris2 glitch heart riser skate squelch squish thud whoosh'.split()}
+S = {n: load(n) for n in 'barrel bite bubbles crack1 crack2 debris debris2 deep fan glitch heart magic pop pop2 puff ratchet riser skate sparkle splash squelch squish subdrop thud whoosh'.split()}
 log = []
 def sfx(n, t, g, d=None, sp=1., pan=0., rev=False, lp=None, dk=.5):
     x = S[n]
@@ -96,27 +98,34 @@ def blip(t, ms, g=.16, gap=.07):
     for k, m in enumerate(ms): add(fx, note(m, .06, 'sq', .25, dec=14), t + k * gap, g, .2 * (-1) ** k)
 # --- every cue sits on the frame of its picture
 sfx('whoosh', 36.25, .5, pan=-.2)
-sfx('thud', .1, 1.0, dk=.7); sfx('crack2', .12, .95, dk=.7); sfx('debris', .17, .5); sfx('skate', .25, .32, .9, pan=.5, dk=.1)
-blip(1.2, (82, 89), .13)
-sfx('whoosh', 1.86, .45)
-sfx('glitch', 2.3, .6, .64); sfx('crack2', 2.5, .2, .4, rev=True)
+sfx('thud', .1, 1.0, dk=.7); sfx('deep', .1, .8, dk=.6); sfx('crack2', .12, .95, dk=.7); sfx('debris', .17, .5); sfx('skate', .22, .32, .9, pan=.5, dk=.1)
+sfx('fan', .25, .3, pan=.5, dk=.1); sfx('fan', .5, .2, pan=.7, sp=1.2, dk=.1)
+blip(1.12, (82, 89), .13); sfx('whoosh', 1.55, .5, sp=.8); sfx('splash', 1.95, .45)
+sfx('glitch', 2.3, .6, .64); sfx('crack2', 2.5, .25, .4, rev=True)
 sfx('riser', 4.6 - len(S['riser']) / SR * .93, .55, dk=.2)
-sfx('crack1', 4.15, .4, .3); sfx('crack1', 4.4, .5, .2)
-sfx('crack2', 4.6, 1.0, sp=.85, dk=.8); sfx('thud', 4.6, 1.0, sp=.8, dk=.8); sfx('debris2', 4.72, .5)
-sfx('debris', 5.5, .35)
-sfx('squish', 7.0, .5); sfx('heart', 7.3, .5, 2.0, dk=.3)
-for k in range(8): blip(9.1 + k * .2, (80 + [0, 3, 7, 5, 8, 7, 12, 10][k],), .09)
-sfx('bubbles', 11.6, .4, 2.0, dk=.2)
-sfx('crack1', 14.0, .4, sp=1.2); sfx('thud', 14.9, .55, sp=1.25)
-sfx('squelch', 16.5, .4, pan=-.3); sfx('squelch', 17.6, .35, sp=1.15, pan=.3); sfx('squelch', 18.5, .3, sp=.9)
-sfx('bubbles', 18.9, .45, 1.9, sp=1.15, dk=.2)
-for k in range(4): sfx('debris', 21.9 + k * .42, .3, .22, sp=1.3, pan=(-1) ** k * .3, dk=.2)
-blip(23.5, (73, 77, 80, 85), .12); blip(26.0, (77, 80, 85, 89, 92), .13)
-blip(28.5, (80, 85, 87, 92), .09, .1)
-sfx('whoosh', 31.86, .45)
-sfx('crack2', 32.55, .5, sp=1.2); sfx('debris2', 33.0, .8, 1.2); sfx('whoosh', 33.0, .4)
-blip(33.75, (77, 84, 89), .12, .12); blip(34.45, (85, 89, 92, 97), .13)
-sfx('whoosh', 35.55, .35, rev=True)
+for k, tt in enumerate((3.98, 4.15, 4.28, 4.38, 4.46, 4.53)): sfx('crack1', tt, .3 + .05 * k, .14, sp=1 + .06 * k, pan=(-1) ** k * .2)
+sfx('crack2', 4.6, 1.0, sp=.85, dk=.8); sfx('thud', 4.6, 1.0, sp=.8, dk=.8); sfx('barrel', 4.6, .7, dk=.6); sfx('subdrop', 4.62, .7, 1.6, dk=.5); sfx('debris2', 4.72, .5)
+sfx('splash', 4.95, .5); sfx('debris', 5.5, .3)
+for k in range(6): sfx('deep', 5.417 + k / 1.2, .28, sp=.8, dk=.15)          # pulse pushes blood out
+for tt, sp in ((6.95, 1), (8.95, 1.1), (11.15, .95), (13.55, 1.05), (15.8, 1.1), (18.6, .95), (21.05, 1.1), (23.4, 1.15), (25.45, 1), (27.75, 1.05), (30.85, .9)):
+    sfx('whoosh', tt, .42, sp=sp, pan=.25 * np.sin(tt * 3), dk=.25)           # camera moves
+sfx('splash', 7.35, .45, sp=.85); sfx('squish', 7.6, .35)
+for k in range(12): sfx('pop' if k % 2 else 'pop2', 9.2 + k * .15, .24, sp=1 + .05 * k, pan=(-1) ** k * .35, dk=.1)
+sfx('bubbles', 11.5, .4, 1.9, dk=.2); sfx('deep', 11.75, .5)
+sfx('ratchet', 13.85, .6); sfx('ratchet', 14.25, .6, sp=1.12); sfx('thud', 14.75, .75, sp=1.2, dk=.5); sfx('crack1', 14.73, .45, .15)
+for k, tt in enumerate((16.2, 16.6, 17.05, 17.5, 17.95, 18.35)): sfx('squelch', tt, .4, sp=.85 + .07 * (k % 3), pan=(-1) ** k * .3)
+for k in range(15): sfx('pop', 18.5 + k * .155, .22, sp=.8 + .045 * k, pan=(-1) ** k * .3, dk=.1)
+sfx('bubbles', 19.0, .3, 1.7, sp=1.15, dk=.1)
+for k in range(10): sfx('bite', 21.5 + k * .2083, .5, .18, sp=.85 + .06 * (k % 4), pan=(-1) ** k * .25, dk=.25)
+for k in range(8): blip(23.95 + k * .4167, ((73, 77), (75, 80), (77, 82), (80, 85), (82, 87), (85, 89), (87, 92), (89, 94))[k], .1)
+for k in range(8): sfx('pop2', 24.1 + k * .4167, .24, sp=.9 + .05 * k, pan=(-1) ** k * .3, dk=.1)
+sfx('magic', 27.0, .5); sfx('sparkle', 27.3, .8); sfx('deep', 27.3, .6, dk=.4); blip(27.3, (77, 80, 85, 89, 92), .13)
+for k in range(7): sfx('bite', 28.5 + k * .4167, .28, .15, sp=1.2, pan=(-1) ** k * .3, dk=.1)
+blip(28.5, (80, 85, 87, 92), .09, .1); sfx('sparkle', 31.1, .7); sfx('magic', 31.15, .35)
+sfx('whoosh', 31.86, .5)
+sfx('crack2', 32.55, .6, sp=1.2); sfx('crack1', 32.75, .5, .15); sfx('debris2', 33.0, .8, 1.2); sfx('barrel', 33.0, .55, sp=1.2, dk=.5); sfx('puff', 32.98, .5)
+sfx('whoosh', 33.7, .35, sp=.85); blip(33.75, (77, 84, 89), .12, .12); blip(34.45, (85, 89, 92, 97), .13); sfx('sparkle', 34.45, .7)
+sfx('whoosh', 35.5, .4, rev=True)
 
 g = 1 - uniform_filter1d(duck, int(.03 * SR), mode='wrap')
 x = mus * g[:, None] * .8 + fx * .8

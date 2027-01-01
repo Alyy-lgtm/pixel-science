@@ -1,4 +1,4 @@
-"""Broken Bone - pixel engine. frame(t) -> 270x480 RGB. Shared by storyboard and video."""
+"""Broken Bone - shared pixel helpers and the outdoor scene (270x480 grid)."""
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import gaussian_filter, map_coordinates, binary_erosion, binary_dilation
@@ -82,167 +82,9 @@ def packed_cells(seed, size=6, p='2a040b 4d0812 7d0f1c a81b28 cc3338 ee6a5f'):
     return c
 
 
-RBC = packed_cells(3)
-CLOT = packed_cells(3, p='1d060a 350a10 561019 731b22 8a2c2c a8483f')
-
-
-VM = np.zeros((TH, W), int)                                    # vessel lumen: -1 artery, 1 vein
-
-
-def make_soft():
-    wob = 2.2 * np.sin(RY / 31) + 1.3 * np.sin(RY / 13 + 1)
-    side = np.where(TX < CX, -1, 1)
-    d = np.abs(TX - CX + .5) + wob * np.where(side < 0, 1, .8)
-    img = np.zeros((TH, W, 3))
-    # muscle: vertical striated fibres
-    fw = 9.
-    wav = 1.5 * np.sin(RY / 44 + np.floor(d / 27)) + d
-    fi = np.floor(wav / fw)
-    fx = (wav / fw) % 1
-    rr = rng(8).uniform(-.1, .1, 60)
-    v = .82 - 1.5 * (fx - .42) ** 2 * 2 + rr[fi.astype(int) % 60]
-    stri = ((RY + np.abs(fx - .5) * 6 + rr[fi.astype(int) % 60] * 30) % 4) < 1.1
-    v = v - .17 * stri + .04 * noise(TH, W, 1.2, 4)
-    mp = pal('3d0711 650f1c 8b1a24 aa2a2d c13d38 d85f50')
-    img[:] = tone(np.clip(v, 0, .99), mp, .3)
-    img[(fx < .11)] = hexc('3a0610')
-    r = rng(5)
-    for _ in range(150):                         # muscle nuclei
-        x, y = r.integers(0, W), r.integers(0, TH)
-        if 50 < d[y, x] < 95 and .2 < fx[y, x] < .8:
-            img[y:y + 5, x:x + 2] = hexc('4a1236')
-            img[y:y + 2, x] = hexc('7d2b5e')
-    # long vessels inside the muscle
-    for s, c0, hw, ps in ((-1, 72, 6.5, '5a0712 9c1220 c9262b e8544b ffa08d'),
-                          (1, 76, 6, '1d1638 33285e 4c3f85 6d61aa a79fd6')):
-        q = d - c0 - 2.5 * np.sin(RY / 37)
-        m = (side == s) & (np.abs(q) < hw)
-        p = pal(ps)
-        img[m] = p[1]
-        img[m & (np.abs(q) > hw - 1.1)] = hexc('24040c')
-        w1 = m & (np.abs(q) <= hw - 1.1) & (np.abs(q) > hw - 2.6)
-        img[w1] = p[3]
-        img[m & (q * s < -hw + 2.6) & (q * s > -hw + 1.1)] = p[4]
-        k = m & (np.abs(q) <= hw - 2.6)
-        VM[k] = s
-        img[k] = (RBC if s < 0 else RBC[:, :, [0, 1, 2]] * [.55, .6, 1.5] + [5, 5, 25])[k].clip(0, 255)
-    # nerve
-    q = d - 90 - 2 * np.sin(RY / 25)
-    m = np.abs(q) < 2.2
-    img[m] = hexc('d9a72e')
-    img[m & (q > .8)] = hexc('8a5b14')
-    img[m & (np.abs(q + 1) < .6)] = hexc('ffe27a')
-    # fascia
-    img[(d > 97) & (d < 100)] = hexc('e9c9b4')
-    img[(d > 99) & (d < 100)] = hexc('a5606a')
-    # fat
-    i, d1, d2, ox, oy = voro(TH, W, 11, 12, 21, .3)
-    f = tone(np.clip(.78 - d1 / 14 - (ox + oy) * .03 + rng(2).uniform(-.1, .1, 9999)[i], 0, .99),
-             pal('9a5a1e c98a2c e5b244 f5cf66 ffe9a0'), .3)
-    f[(d2 - d1) < 1.6] = hexc('b0605a')
-    f[((d2 - d1) >= 1.6) & ((d2 - d1) < 2.5)] = hexc('a4672a')
-    m = (d >= 100) & (d < 115)
-    img[m] = f[m]
-    # dermis with capillary loops
-    m = (d >= 115) & (d < 125)
-    dm = tone(.5 + .16 * noise(TH, W, 1.6, 31), pal('a3415a bf5a6c d67a82 e69a98'), .4)
-    img[m] = dm[m]
-    loop = np.abs((RY % 17) - 8.5)
-    cap = m & (np.abs(loop - (125 - d) * .55) < 1.5)
-    img[cap] = hexc('7d0f1f')
-    img[cap & (loop < (125 - d) * .55)] = hexc('c92d35')
-    img[(d >= 115) & (d < 117)] = hexc('8c1a2b')
-    # epidermis
-    i, d1, d2, ox, oy = voro(TH, W, 5.4, 6, 41, .2)
-    e = tone(np.clip(.9 - d1 / 7, 0, .99), pal('a83c62 d0607f ec8ea0 f9b7bd'), .2)
-    e[(d2 - d1) < .9] = hexc('8e2f55')
-    e[d1 < 1.3] = hexc('7c2450')
-    edge = 125 + 1.8 * np.sin(RY / 8.5 * 3.14159)
-    m = d >= edge
-    img[m] = e[m]
-    img[(d >= edge - 1.1) & (d < edge)] = hexc('ffd9cf')
-    m = d >= 132.5
-    img[m] = hexc('e3b478')
-    img[m & ((RY + 3 * np.sin(TX)) % 7 < 1)] = hexc('9f6a3c')
-    return img
-
-
-def trabec(seed, sx, sy, th, bone='8a6a4c c9ab7e ecd9b0 fff6dc', hole='3a0a14 64121d 8c2029'):
-    i, d1, d2, ox, oy = voro(TH, W, sx, sy, seed, .42)
-    e = d2 - d1
-    g = tone(np.clip(1 - e / th * .8 - (ox + oy) * .02, 0, .99), pal(bone), .3)
-    h = tone(np.clip(.95 - d1 / sx * 1.3, 0, .99), pal(hole), .4)
-    yel = rng(seed + 1).random(9999)[i] < .24
-    hy = tone(np.clip(1 - d1 / sx * 1.2, 0, .99), pal('b0701f e0a63c ffd873'), .3)
-    h[yel] = hy[yel]
-    return np.where((e < th)[..., None], g, h)
-
-
-def make_bone():
-    d = np.abs(TX - CX + .5)
-    img = trabec(51, 11, 13, 2.7)
-    grain = .68 + .09 * gaussian_filter(rng(6).standard_normal((TH, W)), (9, .6)) / .09 * .35
-    sh = -.0052 * (TX - CX + 30)
-    sh = sh - .12 * ss(38, 44, d)
-    c = tone(np.clip(grain + sh, 0, .99), pal('8f7350 b99b6d d9c193 efdfb7 fbf3d8 fffdf0'), .5)
-    m = d > 25 + 1.6 * np.sin(RY / 7) + 1.1 * np.sin(RY / 3.1 + 1)
-    img[m] = c[m]
-    en = m & (d < 27.5 + 1.6 * np.sin(RY / 7))
-    img[en] = hexc('b88f62')
-    r = rng(77)
-    for s in (-1, 1):                            # haversian canals: blood-filled dashes
-        for lane in (30.5, 35.5, 40.5):
-            y = r.integers(-5, 20)
-            while y < TH:
-                L = r.integers(13, 27)
-                x = int(CX + s * lane)
-                y0, y1 = max(y, 0), min(y + L, TH)
-                if y1 > y0:
-                    img[y0:y1, x - 1:x + 2] = hexc('fffdf0')
-                    img[y0 + 1:y1 - 1, x - 1:x + 1] = hexc('7d1220')
-                    img[y0 + 1:y1 - 1:3, x] = hexc('e0524a')
-                y += L + r.integers(8, 20)
-    for _ in range(330):                         # lacunae
-        x, y = r.integers(CX - 43, CX + 43), r.integers(0, TH - 3)
-        if d[y, x] > 29:
-            img[y:y + 2, x] = hexc('9c7c56')
-    img[d > 43] = hexc('6b4a32')
-    return img
-
-
-SOFT = make_soft()
-BONE = make_bone()
-PERI = tone(.5 + .2 * noise(TH, W, (4, .7), 91), pal('a9782f dcae4f f6d988 fff3c4'), .4)
-WOVEN = trabec(61, 7.5, 7.5, 2.9, hole='5a1420 8c2230 b43a3e')
-
-
-def make_cart():
-    i, d1, d2, ox, oy = voro(TH, W, 11, 10, 71, .36)
-    c = tone(np.clip(.58 + .11 * noise(TH, W, 2, 72) - d1 * .012, 0, .99),
-             pal('2f6f86 4b98a8 76bdc2 a5d9d4 d3f2e8'), .5)
-    a = np.hypot(ox * 1.15, oy)
-    c[a < 3.9] = hexc('e6fbf2')
-    c[a < 3.1] = hexc('2a5a78')
-    c[(a < 2.5)] = hexc('6e8fc0')
-    c[np.hypot(ox + .4, oy + .4) < 1.1] = hexc('1f2f5c')
-    return c
-
-
-CART = make_cart()
-_r = rng(12)
-JAG = np.interp(np.arange(W + 120), np.arange(0, W + 124, 5),
-                np.cumsum(_r.choice([-1, 1], size=len(np.arange(0, W + 124, 5))) * _r.uniform(1, 6, len(np.arange(0, W + 124, 5)))) * .5)
-JAG = JAG - np.interp(np.arange(W + 120), [135, 255], [JAG[CX + 60 - 44], JAG[CX + 60 + 44]])
-
-
-def fline(x):
-    return FY - .36 * (x - CX) + JAG[np.clip(np.rint(x).astype(int) + 60, 0, W + 119)]
-
-
 N1 = noise(H, W, 11, 101)
 N2 = noise(H, W, 4, 102)
 N3 = noise(H, W, 2.2, 103)
-CELLN = rng(104).random(9999)[voro(H, W, 7, 7, 105)[0]]
 
 
 # ------------------------------------------------------------------ sprites
@@ -294,6 +136,7 @@ F5 = dict(A='7E1111117E', B='7F49494936', C='3E41414122', D='7F4141221C', E='7F4
           S='4649494931', T='01017F0101', U='3F4040403F', V='1F2040201F', W='3F4038403F', X='6314081463',
           Y='0708700807', Z='6151494543')
 F5['-'] = '0808080808'
+F5.update(zip('0123456789', ('3E5149453E', '00427F4000', '4261514946', '2141454B31', '1814127F10', '2745454539', '3C4A494930', '0171090503', '3649494936', '064949291E')))
 
 
 def text(a, x, y, s, col='ffffff'):
@@ -325,383 +168,6 @@ def hud(a, s, mode, t):
             x = 13 + k * 6 + (4 - i if mode == 'rew' else i)
             a[36 + i:45 - i, x] = 255
     text(a, 13 + n * 6 + 3, 37, s)
-
-
-# label, t0, t1, text x, target fn -> (x, y)
-LABELS = [
-    ('RADIUS BONE', 3.0, 4.45, 176, (172, 190)),
-    ('FRACTURE', 5.45, 6.95, 176, (160, 273)),
-    ('TORN VESSELS', 7.35, 8.9, 20, (97, 268)),
-    ('PLATELETS', 9.5, 11.0, 190, (181, 250)),
-    ('HEMATOMA', 12.0, 13.5, 24, (82, 298)),
-    ('BONE SET', 14.3, 15.7, 180, (164, 335)),
-    ('MACROPHAGES', 16.9, 18.4, 20, None),
-    ('SOFT CALLUS', 19.3, 20.9, 184, (193, 284)),
-    ('OSTEOCLASTS', 21.9, 23.3, 20, (104, 265)),
-    ('OSTEOBLASTS', 23.9, 25.3, 184, (207, 272)),
-    ('HARD CALLUS', 26.0, 27.6, 22, (79, 288)),
-    ('REMODELING', 29.0, 30.7, 184, (180, 290)),
-    ('HEALED BONE', 33.9, 35.3, 182, (122, 262)),
-]
-HUDS = [(2.3, 2.95, 'REWIND', 'rew'), (2.95, 5.2, 'SLOW', 'slow'), (5.2, 11.5, 'MINUTES', 'ff'),
-        (11.5, 16, 'HOURS', 'ff'), (16, 21.4, 'DAYS', 'ff'), (21.4, 28.2, 'WEEKS', 'ff'),
-        (28.2, 31.9, 'MONTHS', 'ff'), (32.2, 35.5, 'MONTHS LATER', 'ff')]
-
-
-def overlay(a, t):
-    for t0, t1, s, m in HUDS:
-        if t0 <= t < t1:
-            hud(a, s, m, t)
-    for s, t0, t1, lx, tg in LABELS:
-        if t0 <= t < t1:
-            tx, ty = tg if tg else mac_pos(0, t)
-            ly = 60
-            n = int((t - t0 - .15) * 24)
-            p = lin(t0, t0 + .2, t)
-            ax, ay = (lx + len(s) * 6 - 4 if lx < 100 else lx + 4), ly + 10
-            if s == 'RADIUS BONE':
-                ax = lx + 2
-            ex, ey = ax + (tx - ax) * p, ay + (ty - ay) * p
-            k = int(max(abs(ex - ax), abs(ey - ay))) + 1
-            xs, ys = np.rint(np.linspace(ax, ex, k)).astype(int), np.rint(np.linspace(ay, ey, k)).astype(int)
-            for o in (-1, 1):
-                a[ys, np.clip(xs + o, 0, W - 1)] = hexc('10161c')
-            a[ys, xs] = 255
-            if p >= 1:
-                x, y = int(tx), int(ty)
-                a[y - 2:y + 3, x - 2:x + 3] = hexc('10161c')
-                a[y - 1:y + 2, x - 1:x + 2] = 255
-            if n > 0:
-                if t > 32:                                          # dark plate over the bright sky
-                    a[ly - 4:ly + 11, lx - 5:lx + 6 * len(s[:n]) + 4] = hexc('060b10')
-                text(a, lx, ly, s[:n])
-
-
-# ------------------------------------------------------------------ micro scene
-def mac_pos(i, t):
-    u = t * .9 + i * 1.7
-    bx, by = [(82, 262), (186, 316), (92, 330), (182, 246), (134, 286), (72, 300)][i]
-    e = 1 - ss(15.9 + i * .12, 17.0 + i * .12, t)
-    side = -1 if bx < CX else 1
-    return bx + 7 * np.sin(u) + side * e * 90, by + 8 * np.cos(u * 1.3) + e * 30
-
-
-PART = [(r.uniform(-1, 1), r.uniform(-1, 1), r.uniform(.4, 1), r.uniform(0, 1)) for r in [rng(200)] for _ in range(150)]
-CHORDS = []
-for _i in range(95):
-    _a, _b = _r.uniform(0, 6.283), _r.uniform(1.8, 4.4)
-    CHORDS.append((_a, _a + _b, _r.uniform(-9, 9)))
-
-
-def state(t):
-    """all simulation variables as functions of time"""
-    if t < 2.3:
-        q = 5.25 + (t - 2) * .5
-    elif t < 2.95:
-        q = 5.4 - 2.45 * ((t - 2.3) / .6)      # rewind
-        q = max(q, 2.95)
-    else:
-        q = t
-    s = dict(q=q)
-    s['bow'] = 11 * ss(3.3, 4.5, q) * (1 - ss(4.58, 4.66, q))
-    s['crack'] = lin(4.1, 4.6, q)
-    sn = lin(4.6, 4.8, q)
-    wob = np.exp(-max(q - 4.8, 0) * 5) * np.cos(max(q - 4.8, 0) * 26) if q > 4.8 else 1
-    setb = ss(13.9, 14.9, q)
-    s['dx'] = (23 * sn + 3 * (wob - 1) * (q > 4.8)) * (1 - setb)
-    s['rot'] = .1 * sn * (1 - setb)
-    s['gap'] = 15 * sn - 6 * setb
-    s['hem'] = ((.3 * ss(4.6, 4.9, q) + .7 * ss(4.8, 7.8, q)) * .86 + .14 * ss(9, 13, q)) * (1 - ss(27.8, 30.5, q))
-    s['clot'] = ss(8.5, 13, q)
-    s['fib'] = lin(10.4, 13.2, q)
-    s['soft'] = ss(17.6, 20.6, q)
-    s['shrink'] = ss(18, 26.5, q)
-    s['hard'] = lin(24.2, 27.6, q)
-    s['vess'] = lin(21.2, 24.5, q)
-    s['rem'] = lin(28.5, 31.2, q)
-    return s
-
-
-def micro(t):
-    s = state(t)
-    q = s['q']
-    broken = q > 4.6
-    # inverse warp
-    bell = np.exp(-((Y - FY) / 92) ** 2)
-    edge = np.clip(1.25 - np.abs(X - CX) / 106, 0, 1)
-    wx = X + s['bow'] * bell * edge
-    ys = ss(FY - 40, FY + 40, Y)
-    lowx = s['dx'] + s['rot'] * (Y - FY)
-    soft_s = ys * edge
-    sx, sy = wx - lowx * soft_s, Y.copy()
-    jolt = 0
-    if 4.6 < q < 5.1:
-        jolt = np.exp(-(q - 4.6) * 7) * 3
-        sx = sx + jolt * np.sin(Y / 9 - q * 60)
-
-    def samp(T, x, y):
-        return T[np.clip(np.rint(y + PAD).astype(int), 0, TH - 1), np.clip(np.rint(x).astype(int), 0, W - 1)]
-
-    a = samp(SOFT, sx, sy).copy()
-    vm = samp(VM, sx, sy)                                          # blood keeps flowing
-    fa, fv = samp(RBC, sx, (sy - t * 34) % H), samp(RBC, sx, (sy + t * 20) % H)
-    a[vm < 0] = fa[vm < 0]
-    a[vm > 0] = (fv * [.55, .6, 1.5] + [5, 5, 25]).clip(0, 255)[vm > 0]
-    # shadow next to bone for depth
-    near = np.abs(sx - CX + .5)
-    a *= (1 - .35 * (1 - ss(48, 60, near)))[..., None]
-
-    # haematoma
-    fl = fline(X)
-    R = s['hem']
-    shr = s['shrink']
-    if R > 0:
-        ax, by = 96 * (1 - .42 * shr), 112 * (1 - .5 * shr)
-        met = np.hypot((X - CX - 6) / ax, (Y - FY) / by) + .085 * N1 + .035 * N2
-        hm = (met < R) & (near < 118)
-        flow = (q - 4.6) * 9 * (1 - ss(8, 11, q)) if broken else 0
-        ang = np.sign(X - CX)
-        ba = samp(RBC, X - ang * (flow % 6), Y)
-        bb = samp(CLOT, X, Y)
-        bl = np.where((CELLN < s['clot'])[..., None], bb, ba)
-        a[hm] = bl[hm]
-        rim = hm & ~binary_erosion(hm, iterations=2)
-        a[rim] = hexc('36060f')
-        rim2 = binary_erosion(hm, iterations=2) & ~binary_erosion(hm, iterations=3)
-        a[rim2] = hexc('b5323a')
-
-    # callus
-    prof = np.exp(-(np.abs(Y - FY) / 50) ** 2.6)
-    dd = np.abs(X - CX + .5)
-    bul = 27 * (1 - .84 * ss(28.6, 31.2, q))
-    cal = (dd < 43 + bul * prof + 1.2 * N3 * prof) & (np.abs(Y - FY) < 66 + 5 * N2)
-    core = (dd < 43) & (np.abs(Y - FY) < 40 + 4 * N2)
-    callus = np.zeros((H, W), bool)
-    if s['soft'] > 0:
-        grow = np.hypot((X - CX) / 78, (Y - FY) / 74) + .09 * N2
-        callus = (cal | core) & (grow < s['soft'] * 1.25)
-        tex = samp(CART, X, Y)
-        hk = (CELLN * .35 + .65 * np.clip(1 - dd / 72, 0, 1)) < s['hard'] * 1.05 if s['hard'] else np.zeros((H, W), bool)
-        hk = (CELLN * .35 + .65 * np.clip(dd / 72, 0, 1)) > 1 - s['hard'] * 1.02 if s['hard'] else hk
-        tex = np.where(hk[..., None], samp(WOVEN, X, Y), tex)
-        a[callus] = tex[callus]
-        ed = callus & ~binary_erosion(callus)
-        a[ed] = hexc('3c2030')
-        e2 = binary_erosion(callus) & ~binary_erosion(callus, iterations=3)
-        a[e2 & (hk if s['hard'] else False)] = hexc('fff3cf')
-        a[e2 & ~(hk if s['hard'] else np.zeros((H, W), bool))] = hexc('b9e8de')
-
-    # bone fragments
-    lx, ly = X - s['dx'] - s['rot'] * (Y - FY), Y - s['rot'] * 0 - s['gap'] * .5
-    ly = ly + s['rot'] * (X - CX)
-    upx, upy = X + s['bow'] * bell, Y + s['gap'] * .5
-    res = ss(21.6, 24, q) * 4.5                                  # osteoclasts nibble the dead ends
-    nib = res * (1 + .55 * N2)
-    for (bx, byy, up) in ((lx, ly, False), (upx, upy, True)):
-        db = np.abs(bx - CX + .5)
-        bf = fline(bx)
-        if not broken:
-            sel = np.ones((H, W), bool) if up else np.zeros((H, W), bool)
-        else:
-            sel = (byy < bf - nib * .6) if up else (byy > bf + nib * .6)
-        bm = sel & (db < 44)
-        pm = sel & (db >= 44) & (db < 48)
-        if broken:                                                # periosteum peels at the break
-            peel = np.abs(byy - bf) < 14 + 4 * np.sin(bx)
-            pm &= ~peel
-        a[pm] = samp(PERI, bx, byy)[pm]
-        a[bm] = samp(BONE, bx, byy)[bm]
-        if broken:
-            dist = np.abs(byy - bf) - nib * .6
-            lip = bm & (dist < 1.3)
-            a[lip] = hexc('4a2a24')
-            a[bm & (dist >= 1.3) & (dist < 2.6) & (db > 27)] = hexc('fffdf0')
-
-    # remodel: woven -> compact, medulla reopens
-    if s['rem'] > 0:
-        zone = (np.abs(Y - FY) < 78)
-        g = CELLN * .5 + .5 * np.clip(np.abs(Y - FY) / 78, 0, 1)
-        rv = zone & (dd < 44) & (1 - g < s['rem'] * 1.03)
-        a[rv] = samp(BONE, X, Y)[rv]
-        if s['rem'] > .55:
-            pv = zone & (dd >= 44 + bul * prof) & (dd < 48 + bul * prof) & (CELLN < (s['rem'] - .55) / .4)
-            a[pv] = samp(PERI, X, Y)[pv]
-            outer = zone & (dd >= 43) & (dd < 44 + bul * prof) & (CELLN < (s['rem'] - .55) / .4)
-            a[outer] = samp(BONE, CX + (dd - 10), Y)[outer]
-
-    c = Cv(a)
-    r = rng(300)
-    # crack before the snap
-    if 0 < s['crack'] and not broken:
-        xs = np.arange(CX + 43, CX + 43 - int(88 * s['crack']), -1)
-        by = 11 * 0 + fline(xs)
-        xo = xs - s['bow']
-        for k in range(len(xs)):
-            w = 1 + int((1 - k / 88) * 3 * s['crack'])
-            yy = int(by[k])
-            a[yy - 1:yy + w + 1, int(xo[k])] = hexc('fff8e0')
-            a[yy:yy + w, int(xo[k])] = hexc('14060a')
-        for k0, sg in ((18, 1), (34, -1), (55, 1), (70, -1)):
-            if len(xs) > k0:
-                n = min(len(xs) - k0, 16)
-                c.line([(xo[k0], by[k0]), (xo[k0] - n * .5, by[k0] + sg * n * .5), (xo[k0] - n * .6, by[k0] + sg * n)], '2a0e10')
-    # stress waves
-    if 3.05 < q < 4.6 and t > 2.9:
-        for k in range(4):
-            yy = 480 - ((q - 3.05) * 330 - k * 62)
-            if 90 < yy < 478:
-                for x in range(CX - 46, CX + 46):
-                    yq = int(yy + ((x - CX) / 46) ** 2 * 11)
-                    if yq < H and (x + k) % 5 < 4:
-                        xx = int(x - s['bow'] * np.exp(-((yq - FY) / 92) ** 2))
-                        a[yq:yq + 2, xx] = hexc('fff6b8' if k == 0 else 'ffd45e')
-    # blood burst, splinters
-    if 4.6 < q < 9.2 and t > 2.9 or t < 2.3:
-        for i, (ux, uy, sp, ph) in enumerate(PART):
-            T = ((q - 4.6) * (.55 + .5 * sp) + (ph if q > 5.3 else ph * .25)) % 1.0
-            if q > 8 and i % 3:
-                continue
-            fade = 1 - T
-            x = CX + ux * 42 + np.sign(ux) * T * 62 * sp * max(R, .6)
-            y = fline(np.array([CX + ux * 42.]))[0] + uy * 60 * T * max(R, .6) + 10 * T
-            if fade > .1:
-                c.rect(x, y, 3, 3, '8f1420')
-                c.rect(x, y, 2, 2, 'e8413f')
-                c.rect(x, y, 1, 1, 'ffb0a0')
-    if broken and q < 23:
-        f = ss(4.6, 4.95, q)
-        gone = ss(21.6, 23, q)
-        for i in range(15):
-            if i / 15 < gone:
-                continue
-            u, v, z = r.uniform(-1, 1), r.uniform(-1, 1), r.integers(3, 7)
-            x, y = CX + 8 + u * 44 * (.4 + .6 * f) + u * 15 * f, FY - .36 * (u * 44) + v * 15 * f
-            for k in range(z):
-                c.rect(x + k, y + k * v, max(z - k, 1), 1, 'fffbe6' if k < z // 2 else 'b39468')
-            c.rect(x, y + z * .7, z, 1, '4a2a24')
-    if 4.58 < q < 4.78 and t > 2.9:                              # snap flash
-        for i in range(26):
-            an = i * 6.283 / 26 + .1
-            r0, r1 = 22 + 200 * (q - 4.58), 60 + (i % 3) * 30 + 260 * (q - 4.58)
-            c.line([(CX + np.cos(an) * r0, FY + np.sin(an) * r0), (CX + np.cos(an) * r1, FY + np.sin(an) * r1)],
-                   'ffffff' if i % 2 else 'ffe27a', 2)
-    # platelets
-    if 8.9 < q < 19:
-        for i in range(64):
-            if i / 64 > lin(8.9, 10.8, q) or i / 64 < ss(17, 19, q):
-                continue
-            an = i * 2.399
-            e = 1 - ss(8.9 + i / 45, 9.4 + i / 45, q)
-            rr = .72 + .2 * ((i * 7) % 10) / 10 + .5 * e
-            x, y = CX + 6 + np.cos(an) * 70 * rr, FY + np.sin(an) * 84 * rr
-            if abs(x - CX) < 50 and abs(y - FY) > 22:
-                x = CX + np.sign(x - CX) * (52 + i % 9)
-            x += np.sin(q * 2 + i)
-            c.rect(x - 2, y - 2, 6, 6, '7a4310')
-            c.rect(x - 3, y, 8, 2, 'f2b43c')
-            c.rect(x, y - 3, 2, 8, 'f2b43c')
-            c.rect(x - 1, y - 1, 4, 4, 'ffd970')
-            c.rect(x, y, 1, 1, 'fffbe0')
-    # fibrin
-    if s['fib'] > 0 and q < 20.5:
-        n = int(len(CHORDS) * s['fib'] * (1 - ss(18, 20.5, q)))
-        im = Image.fromarray(a.clip(0, 255).astype('uint8'))
-        dr = ImageDraw.Draw(im)
-        col = ('fff4d6', 'e6c793') if q < 16 else ('dcc29a', 'b89468')
-        mask = ~binary_dilation(np.abs(a - a).sum(2) > 0)
-        keep = a.copy()
-        for i in range(n):
-            a0, a1, sg = CHORDS[i]
-            p0 = (CX + 6 + 84 * np.cos(a0), FY + 96 * np.sin(a0))
-            p1 = (CX + 6 + 84 * np.cos(a1), FY + 96 * np.sin(a1))
-            pm_ = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2 + sg)
-            dr.line([p0, pm_, p1], fill=tuple(int(v) for v in hexc(col[i % 2])))
-        b = np.asarray(im).astype(float)
-        fragm = (((Y < fl - s['gap'] * .5) & (np.abs(X - CX) < 46)) |
-                 ((ly > fline(lx)) & (np.abs(lx - CX) < 46)))
-        met_ok = np.hypot((X - CX - 6) / 92, (Y - FY) / 106) + .085 * N1 < R
-        k = met_ok & ~fragm & ~callus
-        a[k] = b[k]
-    # white cells + macrophages
-    if 15.6 < q < 21:
-        for i in range(12):
-            e = ss(15.6, 16.6, q)
-            out = ss(18.6, 20.6, q)
-            an = i * 2.4 + .3
-            x = CX + np.cos(an) * (70 + 60 * (1 - e) + 50 * out) + 4 * np.sin(q * 2 + i)
-            y = FY + np.sin(an) * 78 + 4 * np.cos(q * 1.7 + i)
-            c.blob(x, y, 4.6, '5a3040 c9a0a8 f0d8d8 ffffff', q * 2, i, .2, 1, ncol='6a4a9a 9a7ac0')
-    if 15.9 < q < 21.5:
-        for i in range(6):
-            x, y = mac_pos(i, q)
-            x += np.sign(x - CX) * 110 * ss(19.6, 21.4, q)
-            c.blob(x, y, 10.5, '5a2a08 b0661a e08f2a f7b64a ffe08a', q, i * 1.9, .17, 1, 1.15, .9, i + q * .25)
-    # new vessels
-    if s['vess'] > 0 and q < 31:
-        keepv = 1 - lin(29, 31, q)
-        for i, (x0, y0, x1, y1) in enumerate([(50, 232, 104, 268), (222, 240, 170, 276), (48, 338, 100, 306),
-                                              (224, 338, 172, 300), (60, 285, 92, 287), (214, 290, 182, 290)]):
-            g = s['vess'] * keepv
-            n = int(40 * g)
-            pts = [(x0 + (x1 - x0) * u + 3 * np.sin(u * 9 + i), y0 + (y1 - y0) * u + 4 * np.sin(u * 7 + i)) for u in np.linspace(0, 1, 41)[:n + 1]]
-            if len(pts) > 2:
-                c.line(pts, '4d0812', 4)
-                c.line(pts, 'd63a3a', 2)
-                for k in range(int(q * 12) % 5, len(pts), 5):
-                    c.rect(pts[k][0], pts[k][1], 1, 1, 'ffb9a8')
-    # osteoclasts
-    if 21.4 < q < 25.6:
-        e = ss(21.4, 22.1, q) * (1 - ss(24.6, 25.6, q))
-        for i, (ox, side) in enumerate([(-31, -1), (30, -1), (-28, 1), (33, 1)]):
-            x = CX + ox + 2 * np.sin(q * 2.2 + i)
-            y = fline(np.array([CX + ox]))[0] + side * (9 + 3 * ss(21.6, 24, q))
-            if e > .1:
-                c.blob(x, y - side * 2, 12 * e, '3a0f3a 7a2a6a a8488a d070a8 f0a0c8', q, i * 2, .07, 3, 1.15, .78, 0, '3a0f4a 6a2a7a')
-                for k in range(9):
-                    u = (q * 1.5 + k * .37) % 1
-                    c.rect(x - 11 + k * 2.7, y + side * (6 - 10 * u) * -1, 2, 2, 'c8f06a' if k % 2 else '8fd044')
-    # osteoblasts lining the callus
-    if 23.3 < q < 30.6:
-        for sd in (-1, 1):
-            for i in range(13):
-                on = ss(23.3 + i * .05, 23.8 + i * .05, q) * (1 - ss(28.8 + i * .09, 29.3 + i * .09, q))
-                if on < .5:
-                    continue
-                y = FY - 54 + i * 9
-                x = CX + sd * (43 + bul * np.exp(-(abs(y - FY) / 50) ** 2.6) + 3) + .6 * np.sin(q * 5 + i)
-                c.rect(x - 4, y - 4, 9, 9, '0b3b3a')
-                c.rect(x - 3, y - 3, 7, 7, '2fb59a')
-                c.rect(x - 3, y - 3, 7, 2, '8ff0cf')
-                c.rect(x - 1, y - 1, 3, 3, '0f5a55')
-    # cast padding seen at the frame edges
-    cst = ss(14.6, 15.4, q)
-    if cst > 0:
-        w = int(9 * cst)
-        for sl in (slice(0, w), slice(W - w, W)):
-            a[:, sl] = tone(.72 + .15 * np.sin(Y / 2.5 + X)[:, sl] * .8, pal('8fa3ad c4d2d6 e8f0ee ffffff'), .4)
-        a[:, w - 1:w] = a[:, W - w:W - w + 1] = hexc('4a5a66')
-    # dark space above the slice
-    top = 86 + 2 * np.sin(X / 17) + 1.2 * np.sin(X / 5)
-    bt = 80 + ((X - CX) / 46) ** 2 * 4
-    top = np.where(np.abs(X - CX) < 46, bt, top)
-    bgm = Y < top
-    a[bgm] = np.where((Y % 24 < 12)[..., None], hexc('0a1418'), hexc('0b171c'))[bgm]
-    a[(Y >= top) & (Y < top + 1.2)] = hexc('ffe9d6')
-    a[(Y >= top + 1.2) & (Y < top + 2.4)] *= .55
-    a = a.clip(0, 255)
-    # rewind glitch
-    if 2.3 <= t < 2.95:
-        g = rng(int(t * 30))
-        for _ in range(9):
-            y, h = g.integers(0, H - 12), g.integers(2, 11)
-            a[y:y + h] = np.roll(a[y:y + h], g.integers(-16, 17), 1)
-        a[::3] *= .72
-        y = int((t - 2.3) * 700) % H
-        a[y:y + 5] = (g.random((min(5, H - y), W, 1)) > .5) * 200
-        a[..., 0] = np.roll(a[..., 0], 2, 1)
-    if 4.6 <= t < 4.64:
-        a = 255 - (255 - a) * .25
-    return a
 
 
 # ------------------------------------------------------------------ macro scene
@@ -774,7 +240,7 @@ def arm_geom(y, kink):
     u = np.clip((y - 60) / (WY - 60), -.4, 1.1)
     cx = 88 + 26 * u + 4 * np.sin(u * 3.1)
     hw = 41 - 15 * u + 5 * np.sin(np.clip(u, 0, 1) * 3.14) * (1 - u)
-    k = kink * (ss(236, 262, y) - .55 * ss(262, WY, y))
+    k = kink * (ss(222, 264, y) - .7 * ss(264, WY, y))
     return cx + k, hw
 
 
@@ -819,22 +285,33 @@ def macro(t, still=False):
         sh = 0                                                     # fixed camera: no shake
     kink = 0
     if not later and hitq >= 0:
-        kink = 15 * ss(0, .1, hitq) + 7 * np.exp(-hitq * 6) * np.cos(hitq * 32)
+        kink = 30 * ss(0, .08, hitq) + 13 * np.exp(-hitq * 5) * np.cos(hitq * 30)
     # skateboard shoots away
     bt = t if not later else t - DUR
     bx = 168 + 210 * bt if (not later or t > 35.6) else 999
     c = Cv(a)
-    if bx < 330:
-        by = 338
+    if bx < 420:
+        up = max(bt - .1, 0) if not later else 0
+        spr = Image.new('RGBA', (90, 90))
+        d = ImageDraw.Draw(spr)
         for w in (-22, 20):
-            c.blob(bx + w, by + 7, 5, '1c1f2a f0e8d0 f7f2e2 ffffff', 0, 0, 0, 0)
-            c.rect(bx + w - 1, by + 6, 2, 2, 'd24a3a')
-        c.rect(bx - 34, by - 1, 68, 4, '1c1f2a')
-        c.rect(bx - 33, by, 66, 2, 'f2b43c')
-        c.rect(bx - 40, by - 5, 8, 4, '1c1f2a')
-        c.rect(bx + 32, by - 5, 8, 4, '1c1f2a')
-        for k in range(4):
-            c.rect(bx - 62 - k * 9, by - 4 + k * 4, 18, 1, 'ffffff')
+            d.ellipse((45 + w - 5, 47, 45 + w + 5, 57), fill=(247, 242, 226), outline=(28, 31, 42))
+            d.rectangle((45 + w - 1, 51, 45 + w + 1, 53), fill=(210, 74, 58))
+        d.rectangle((11, 42, 79, 47), fill=(28, 31, 42))
+        d.rectangle((12, 43, 78, 45), fill=(242, 180, 60))
+        d.line((11, 42, 4, 37), fill=(28, 31, 42), width=4)
+        d.line((79, 42, 86, 37), fill=(28, 31, 42), width=4)
+        sp = np.asarray(spr.rotate(up * 620, Image.NEAREST)).astype(float)
+        ox, oy = int(bx) - 45, int(338 - 620 * up + 700 * up * up) - 45
+        xs, ys = np.arange(90) + ox, np.arange(90) + oy
+        kx, ky = (xs >= 0) & (xs < W), (ys >= 0) & (ys < H)
+        sub = sp[ky][:, kx]
+        if sub.size:
+            reg_ = a[ys[ky][0]:ys[ky][-1] + 1, xs[kx][0]:xs[kx][-1] + 1]
+            reg_[sub[..., 3] > 0] = sub[sub[..., 3] > 0][:, :3]
+        if up == 0:
+            for k in range(4):
+                c.rect(bx - 62 - k * 9, 334 + k * 4, 18, 1, 'ffffff')
     # ground shadow
     g = np.clip(1 + dy / 260, .15, 1)
     shd = ((X - 148) / (82 * g)) ** 2 + ((Y - 408) / (20 * g)) ** 2 < 1
@@ -944,9 +421,9 @@ def macro(t, still=False):
                 c.rect(x, y, r.integers(1, 5), r.integers(1, 4), 'eef4f0')
     # x-ray
     xa = np.zeros((H, W), bool)
-    if not later and .1 <= t < .95:
+    if not later and .1 <= t < 2.1 and not .8 < t < 1.2:
         ph = t - .1
-        if ph < .62 or int(ph * 30) % 4 < 2:
+        if ph < .55 or t > 1.45 or (ph > 1.1 and int(ph * 30) % 4 < 2):
             xa = np.ones((H, W), bool)
     if later and 33.75 < t < 35.4:                                 # scanner bar
         top = 150 + 200 * ss(33.75, 34.4, t)
@@ -991,10 +468,10 @@ def macro(t, still=False):
             x = 48 + i * 15
             y1 = 330 + dy - (i * 37) % 120
             c.line([(x, y1 - 120), (x, y1 - 20)], 'ffffff')
-    if not later and t > 1.15:                                      # target brackets
-        g = 1 - ss(1.15, 1.35, t)
+    if not later and 1.0 < t < 1.75:                                      # target brackets
+        g = 1 - ss(1.0, 1.2, t)
         h = 34 + 50 * g
-        x0, x1, y0, y1 = 122 - h, 122 + h, 262 - h, 262 + h
+        x0, x1, y0, y1 = 134 - h, 134 + h, 262 - h, 262 + h
         for (x, y, sx, sy) in ((x0, y0, 1, 1), (x1, y0, -1, 1), (x0, y1, 1, -1), (x1, y1, -1, -1)):
             for c2, d in (('10161c', 1), ('e8fbff', 0)):
                 c.line([(x + sx * 12 + d, y + d), (x + d, y + d), (x + d, y + sy * 12 + d)], c2)
@@ -1003,47 +480,3 @@ def macro(t, still=False):
     if .1 <= t < .12:
         a = 255 - (255 - a) * .3
     return a.clip(0, 255)
-
-
-def wipe(f0, f1, p):
-    """scanline wipe opening from the middle"""
-    h = int(H / 2 * p)
-    a = f0.copy()
-    a[H // 2 - h:H // 2 + h] = f1[H // 2 - h:H // 2 + h]
-    for y in (H // 2 - h, H // 2 + h - 1):
-        if 0 <= y < H:
-            a[max(y - 1, 0):y + 1] = hexc('8ff0f0')
-    return a
-
-
-def frame(t):
-    if t < 1.9:
-        a = macro(t)
-    elif t < 2.07:
-        a = wipe(macro(t), micro(2.0), (t - 1.9) / .17)
-    elif t < 31.9:
-        a = micro(t)
-    elif t < 32.07:
-        a = wipe(micro(31.9), macro(t), (t - 31.9) / .17)
-    else:
-        a = macro(t)
-    a = a.copy()
-    overlay(a, t)
-    return a.clip(0, 255).astype('uint8')
-
-
-def save(t, path, k=4):
-    Image.fromarray(frame(t)).resize((W * k, H * k), 0).save(path)
-
-
-if __name__ == '__main__':
-    import sys, time
-    out, ts = sys.argv[1], [float(x) for x in sys.argv[2:]]
-    t0 = time.time()
-    n = len(ts)
-    cols = min(n, 6)
-    sheet = Image.new('RGB', (cols * W * 1, ((n - 1) // cols + 1) * H))
-    for i, t in enumerate(ts):
-        sheet.paste(Image.fromarray(frame(t)), ((i % cols) * W, (i // cols) * H))
-    sheet.save(out)
-    print('sec/frame', (time.time() - t0) / n)
