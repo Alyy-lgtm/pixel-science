@@ -78,7 +78,7 @@ def overlay(img, t):
         o[32:49, x:262] = hexc('060b10'); o[32, x:262] = o[48, x:262] = hexc(F.ACC); o[32:49, x] = o[32:49, 261] = hexc(F.ACC); text(o, x + 5, 37, far, 'ffe8c0')
     for s, sub, t0, t1, side, tg in F.LABELS:                    # title, meaning, start, end, side, target in the scene or None
         if not t0 <= t < t1: continue
-        bw = max(len(s), len(sub)) * 6 + 8; bx = 8 if side == 'l' else 262 - bw
+        z = 1 if sub else 2; bw = max(len(s), len(sub)) * 6 * z + 8; bx = 8 if side == 'l' else 262 - bw
         if tg:
             x0, y0, vw, vh = cam(F.SHOTS[shot(t)][2], t)
             tx, ty = tg(t); tx, ty = np.clip((tx - x0) * 270 / vw, 6, 263), np.clip((ty - y0) * 480 / vh, 94, 440)
@@ -91,6 +91,9 @@ def overlay(img, t):
                 o[y - 4:y + 5, max(x - 4, 0):x + 5] = hexc('10161c'); o[y - 3:y + 4, max(x - 3, 0):x + 4] = 255; o[y - 2:y + 3, max(x - 2, 0):x + 3] = hexc('ffd45e')
         n = int((t - t0) * 60)
         o[56:83, bx:bx + bw] = hexc('060b10'); o[56, bx:bx + bw] = o[82, bx:bx + bw] = hexc('2e4450'); o[56:83, bx:bx + 2] = hexc('ffd45e')
+        if z == 2:                                               # a title alone is set twice as big, for phones
+            b = np.full((9, 135, 3), -1.); text(b, 1, 1, s[:n // 2]); b = np.repeat(np.repeat(b, 2, 0), 2, 1)[:, :262 - bx - 3]; q = o[61:79, bx + 3:bx + 3 + b.shape[1]]; q[b >= 0] = b[b >= 0]
+            continue
         text(o, bx + 5, 60, s[:n]); text(o, bx + 5, 71, sub[:max(n - len(s), 0)], 'ffd45e')
     big = np.repeat(np.repeat(o[..., 0] >= 0, 4, 0), 4, 1); img[big] = np.repeat(np.repeat(o, 4, 0), 4, 1)[big]
 
