@@ -1,8 +1,9 @@
 """Chiptune band, recorded-sound placer and master shared by the films (172.8 BPM, 24 bars = 33.333 s, loop-safe)."""
-import sys, subprocess, numpy as np
+import os, sys, subprocess, numpy as np
 from scipy.signal import butter, sosfilt, resample_poly
 from scipy.ndimage import maximum_filter1d, uniform_filter1d
-SR = 48000; SPEED = 1.2; BEAT = 60 / 144 / SPEED; BAR = 4 * BEAT; N = int(round(SR * 1000 / 30))
+SR = 48000; FRAMES = int(os.environ.get('FRAMES', 1000)); SPEED = 1200 / FRAMES;   # every film is 40 story seconds; more frames = slower
+BEAT = 60 / 144 / SPEED; BAR = 4 * BEAT; N = int(round(SR * FRAMES / 30))
 sfxdir, out = sys.argv[1], sys.argv[2]; prog = []
 mus = np.zeros((N, 2)); fx = np.zeros((N, 2)); dr = np.zeros((N, 2)); duck = np.zeros(N)
 hz = lambda m: 440 * 2 ** ((m - 69) / 12)
